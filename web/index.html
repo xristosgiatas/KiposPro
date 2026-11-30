@@ -4330,7 +4330,7 @@ renderToday=function(){ _remRT.apply(this,arguments); try{
 }catch(e){} };
 // 🔔 δίπλα στο όνομα στις λίστες πελατών
 var _remMR=mclRowHtml;
-mclRowHtml=function(r){ var s=_remMR(r); try{ if(r&&r.n&&remFor(r.n).length){ var n=tdEsc(r.n), i=s.indexOf(n); if(i>=0) s=s.slice(0,i+n.length)+' <span title="Υπενθύμιση" style="color:#3C74A8">🔔</span>'+s.slice(i+n.length); } }catch(e){} return s; };
+mclRowHtml=function(r){ var s=_remMR(r); try{ if(r&&r.n&&remFor(r.n).length){ var n=tdEsc(r.n), c=s.indexOf('class="n"'), i=c>=0?s.indexOf('>'+n,c):-1; if(i>=0){ i+=1; s=s.slice(0,i+n.length)+' <span title="Υπενθύμιση">🔔</span>'+s.slice(i+n.length); } } }catch(e){} return s; };
 /* 🔔 σε κάθε όνομα πελάτη με ανοιχτή υπενθύμιση (Σήμερα, Πλάνο, λίστες) */
 function remOpenSet(){ var s={}; REM.forEach(function(r){ if(!r.done&&r.client) s[grNorm(r.client)]=1; }); return s; }
 function remMark(root){ if(!root) return; var S=remOpenSet(); if(!Object.keys(S).length) return;
