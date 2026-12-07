@@ -1,6 +1,6 @@
 /* KiposPro — αποθηκεύει την εφαρμογή στο κινητό ώστε να ανοίγει χωρίς σήμα.
    Άλλαξε το VERSION σε κάθε νέο ανέβασμα για να παίρνουν όλοι την ενημέρωση. */
-var VERSION = 'kp-2026-11-30a';
+var VERSION = 'kp-2026-12-07a';
 var CORE = ['./', './index.html', './kp-api.js', './manifest.json', './icon-192.png', './icon-512.png', './icon-maskable.png'];
 
 self.addEventListener('install', function (e) {
@@ -29,6 +29,8 @@ self.addEventListener('fetch', function (e) {
     return;
   }
   if (url.origin !== self.location.origin) return;
+  // Το 3D (FloraStudio) δεν περνάει από την αποθήκη — είναι μεγάλο και δεν πρέπει να μπει στη θέση της εφαρμογής
+  if (/FloraStudio\.html$/i.test(url.pathname) || req.destination === 'iframe') return;
 
   // Η σελίδα: ανοίγει ακαριαία από την αποθήκη (το SW την ανανεώνει όταν αλλάζει VERSION)
   // Σελίδα & αρχεία εφαρμογής: πρώτα από το ίντερνετ (με όριο 4"), αλλιώς από την αποθήκη

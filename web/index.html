@@ -1346,6 +1346,7 @@ body.d-fs #d-row-zones .zone-btn{padding:4px 9px;font-size:11.5px}
   <div class="tb" style="flex-wrap:wrap;gap:8px">
     <div class="pt" style="margin:0">Σχέδιο Κήπου</div>
     <button onclick="toggleDesignFullscreen()" id="btn-fullscreen" class="btn btn-out btn-sm">⛶ Πλήρης Οθόνη</button>
+    <button onclick="flora2D()" class="btn btn-g btn-sm" title="Άνοιγμα του σχεδίου σε 3D">🌳 Σε 3D</button>
       <button onclick="toggleSnap()" id="btn-snap" class="btn btn-g btn-sm" title="Snap σε grid">🧲 Snap</button>
       <button onclick="toggleOrtho()" id="btn-ortho" class="btn btn-out btn-sm" title="Ορθή γραμμή 90°">⊢ Ortho</button>
       <button onclick="toggleGrid()" id="btn-grid" class="btn btn-g btn-sm" title="Εμφάνιση grid">⊞ Grid</button>
@@ -2270,7 +2271,7 @@ function mkEdit(id){
 function mkEditor(){
   var c=MK.cur, m=mkWrap();
   m.innerHTML=mkTop('Μέτρα κήπου',tdEsc(c.client+(c.address?' · '+c.address:'')),'mkListView()',
-      ((MK.list||[]).some(function(x){ return String(x.id)===String(c.id); })?'<button onclick="mkDel()" style="width:42px;height:42px;border-radius:13px;border:1px solid #E5E0D3;background:#FFFDF8;font-size:16px;cursor:pointer;flex:none">🗑</button>':'')+'<button onclick="mkPrint()" style="height:42px;padding:0 12px;border-radius:13px;border:1px solid #E5E0D3;background:#FFFDF8;font-family:inherit;font-size:14px;font-weight:700;color:#243A2B;cursor:pointer;flex:none">🖨 Εκτύπωση</button>')
+      ((MK.list||[]).some(function(x){ return String(x.id)===String(c.id); })?'<button onclick="mkDel()" style="width:42px;height:42px;border-radius:13px;border:1px solid #E5E0D3;background:#FFFDF8;font-size:16px;cursor:pointer;flex:none">🗑</button>':'')+'<button onclick="mkPrint()" style="height:42px;padding:0 12px;border-radius:13px;border:1px solid #E5E0D3;background:#FFFDF8;font-family:inherit;font-size:14px;font-weight:700;color:#243A2B;cursor:pointer;flex:none">🖨 Εκτύπωση</button>'+(floraDesk()?'<button onclick="floraFromMeasure()" style="height:42px;padding:0 12px;border-radius:13px;border:0;background:#2D6B4C;color:#fff;font-family:inherit;font-size:14px;font-weight:700;cursor:pointer;flex:none">🌳 3D</button>':''))
     +'<div style="flex:1;overflow-y:auto;padding:0 16px 12px;display:flex;flex-direction:column;gap:9px">'
     +'<input id="mk-title" value="'+tdEsc(c.title||'')+'" placeholder="Όνομα, π.χ. Πίσω κήπος" oninput="MK.cur.title=this.value" style="box-sizing:border-box;width:100%;min-height:46px;height:46px;border-radius:13px;border:1px solid #E5E0D3;background:#FFFDF8;padding:0 14px;font-family:inherit;font-size:16px;font-weight:700;color:#12281F;outline:0">'
     +'<div id="mk-shapes" style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px"></div>'
@@ -4608,6 +4609,121 @@ function renderViva(){
   if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',function(){ setTimeout(build,300); }); else setTimeout(build,300);
 })();
 
+
+/* ===== 3D ΣΧΕΔΙΑ (FloraStudio) ===== */
+var FLORA_URL=(/github\.io$/i.test(location.hostname)||location.protocol==='file:')?new URL('FloraStudio.html',location.href).href:'https://xristosgiatas.github.io/KiposPro/web/FloraStudio.html';
+var FLORA_ORIGIN=(function(){ try{ return new URL(FLORA_URL).origin; }catch(e){ return ''; } })();
+var _flora=null, _f3d={};
+function floraDesk(){ return window.innerWidth>=900&&!document.body.classList.contains('mob-mode'); }
+function floraEm(){ return window._kpEmail||localStorage.getItem('kipospro_email')||''; }
+function floraPlotOk(p){ return Array.isArray(p)&&p.length>=3&&p.every(function(q){ return isFinite(q[0])&&isFinite(q[1]); }); }
+function floraPlotMeasure(r){ try{ var g=mkGeo(r.shape,r.vals||{},r.opt||{}); var p=(g.p||[]).map(function(q){ return [Math.round(q[0]*100)/100,Math.round(q[1]*100)/100]; }); return floraPlotOk(p)?p:null; }catch(e){ return null; } }
+function floraPlot2D(els,scale){ try{ var sc=parseFloat(scale)||1, per=(els||[]).filter(function(e){ return e&&e.type==='perimeter'&&e.points&&e.points.length>=3; })[0]; if(!per) return null;
+  var p=per.points.map(function(q){ var x=q.x!=null?q.x:q[0], y=q.y!=null?q.y:q[1]; return [x/50*sc,y/50*sc]; }), mx=Math.min.apply(null,p.map(function(q){return q[0];})), my=Math.min.apply(null,p.map(function(q){return q[1];}));
+  p=p.map(function(q){ return [Math.round((q[0]-mx)*100)/100,Math.round((q[1]-my)*100)/100]; }); return floraPlotOk(p)?p:null; }catch(e){ return null; } }
+function openFlora(client,designId,plot){
+  if(!floraDesk()){ alert('Το 3D σχέδιο ανοίγει μόνο από υπολογιστή.'); return; }
+  if(!client){ alert('Διάλεξε πρώτα πελάτη.'); return; }
+  closeFlora(true);
+  _flora={client:client,designId:designId||null,plot:plot||null,dirty:false};
+  var ov=document.createElement('div'); ov.id='flora-ov';
+  ov.style.cssText='position:fixed;inset:0;z-index:9600;background:#12281F;display:flex;flex-direction:column';
+  ov.innerHTML='<div style="display:flex;align-items:center;gap:10px;height:44px;padding:0 12px;color:#F4F1EA;font-weight:700;font-size:14px;flex:none"><span>🌳 3D σχέδιο · '+tdEsc(client)+'</span><span id="flora-st" style="font-weight:600;color:#BFD6C7;font-size:12.5px"></span><span style="flex:1"></span>'
+    +'<button onclick="closeFlora()" style="height:32px;padding:0 14px;border-radius:9px;border:0;background:#F4F1EA;color:#12281F;font:inherit;font-weight:800;cursor:pointer">✕ Κλείσιμο</button></div>'
+    +'<iframe id="flora-frame" src="'+FLORA_URL+'?embed=kipospro&client='+encodeURIComponent(client)+(designId?'&designId='+encodeURIComponent(designId):'')+'" style="flex:1;width:100%;border:0;background:#f3f5f1" allow="fullscreen"></iframe>';
+  document.body.appendChild(ov);
+  floraSt('Φόρτωση…');
+}
+function floraSt(t){ var e=document.getElementById('flora-st'); if(e) e.textContent=t||''; }
+function closeFlora(silent){ var ov=document.getElementById('flora-ov'); if(!ov) return;
+  if(!silent&&_flora&&_flora.dirty&&!confirm('Κλείσιμο του 3D; Ό,τι άλλαξες μετά το τελευταίο 💾 δεν θα αποθηκευτεί.')) return;
+  ov.remove(); var c=_flora&&_flora.client; _flora=null; if(c){ delete _f3d[c]; floraRefresh(c); } }
+window.addEventListener('message',function(e){
+  try{
+    var fr=document.getElementById('flora-frame');
+    if(!fr||!_flora||e.source!==fr.contentWindow||e.origin!==FLORA_ORIGIN) return;
+    var m=e.data; if(!m||typeof m!=='object'||m.source!=='florastudio') return;
+    var send=function(msg){ msg.source='kipospro'; try{ fr.contentWindow.postMessage(msg,FLORA_ORIGIN); }catch(x){} };
+    if(m.type==='ready'){
+      floraSt('');
+      if(!_flora.designId) return send({type:'load',client:_flora.client,designId:null,design:null,plot:_flora.plot||null});
+      floraSt('Άνοιγμα σχεδίου…');
+      google.script.run.withSuccessHandler(function(r){ floraSt('');
+        if(r&&r.error) return send({type:'error',message:r.error});
+        var d=null; try{ d=r&&r.data?JSON.parse(r.data):null; }catch(x){}
+        send({type:'load',client:_flora.client,designId:_flora.designId,design:d,plot:null});
+      }).withFailureHandler(function(err){ floraSt(''); send({type:'error',message:(err&&err.message)||String(err)}); }).loadDesign3D(floraEm(),_flora.designId);
+    }
+    else if(m.type==='save'){
+      var b64=m.image&&String(m.image).indexOf(',')>0?String(m.image).split(',')[1]:'';
+      floraSt('Αποθήκευση…');
+      google.script.run.withSuccessHandler(function(r){ floraSt('');
+        if(!r||r.error) return send({type:'error',message:(r&&r.error)||'Δεν αποθηκεύτηκε'});
+        if(_flora){ _flora.designId=r.id; _flora.dirty=false; } send({type:'saved',designId:r.id}); toast('✓ 3D σχέδιο αποθηκεύτηκε');
+      }).withFailureHandler(function(err){ floraSt(''); send({type:'error',message:(err&&err.message)||String(err)}); })
+        .saveDesign3D(floraEm(),_flora.client,m.name||'',JSON.stringify(m.design||{}),JSON.stringify(m.summary||{}),b64,m.designId||_flora.designId||'');
+    }
+    else if(m.type==='quote'){ send({type:'error',message:'Οι προσφορές δεν συνδέονται με το 3D. Φτιάξε την προσφορά από το μενού Προσφορές.'}); }
+    else if(m.type==='change'||m.type==='dirty'){ _flora.dirty=true; }
+  }catch(err){}
+});
+// Νέο 3D: διάλεξε από πού θα πάρει το σχήμα του κήπου
+function floraNew(client){
+  if(!floraDesk()){ alert('Το 3D σχέδιο ανοίγει μόνο από υπολογιστή.'); return; }
+  toast('Αναζήτηση σχεδίων πελάτη…');
+  var srcs=[], done=0, q=grNorm(client);
+  var fin=function(){ if(++done<2) return;
+    if(!srcs.length){ openFlora(client,null,null); return; }
+    window._floraSrc=srcs;
+    openM('🌳 Νέο 3D σχέδιο · '+tdEsc(client),'<div style="font-size:13.5px;color:var(--tx2);margin-bottom:10px">Από πού να πάρει το σχήμα του κήπου;</div><div style="display:flex;flex-direction:column;gap:8px">'
+      +srcs.map(function(s,i){ return '<button class="btn btn-out" style="justify-content:flex-start;text-align:left;height:auto;padding:11px 14px" onclick="closeM();openFlora(\''+tdEsc(client).replace(/'/g,"\\'")+'\',null,window._floraSrc['+i+'].plot)">'+s.ic+' '+tdEsc(s.l)+'</button>'; }).join('')
+      +'<button class="btn btn-out" style="justify-content:flex-start;height:auto;padding:11px 14px" onclick="closeM();openFlora(\''+tdEsc(client).replace(/'/g,"\\'")+'\',null,null)">⬜ Κενό, χωρίς σχήμα</button></div>','');
+  };
+  mkLoad(function(){ (MK.list||[]).filter(function(r){ return grNorm(r.client)===q; }).forEach(function(r){ var p=floraPlotMeasure(r); if(p) srcs.push({ic:'📐',l:'Μέτρα κήπου: '+(r.title||'χωρίς όνομα')+' · '+mkN(parseFloat(r.area)||0)+' τ.μ.',plot:p}); }); fin(); });
+  try{ google.script.run.withSuccessHandler(function(L){ (L||[]).filter(function(d){ return grNorm(d.client)===q; }).forEach(function(d){ var els=[]; try{ els=JSON.parse(d.data)||[]; }catch(x){} var p=floraPlot2D(els,d.scale); if(p) srcs.push({ic:'✏️',l:'2D σχέδιο · '+String(d.savedAt||'').slice(0,10).split('-').reverse().join('/'),plot:p}); }); fin(); })
+    .withFailureHandler(function(){ fin(); }).loadDesigns(floraEm()); }catch(e){ fin(); }
+}
+function flora2D(){
+  var client=(document.getElementById('design-client')||{}).value||''; client=client.trim();
+  if(!client){ alert('Γράψε πρώτα το όνομα του πελάτη στο σχέδιο.'); var c=document.getElementById('design-client'); if(c) c.focus(); return; }
+  var p=floraPlot2D(_dElements,(document.getElementById('design-scale')||{}).value);
+  if(!p&&!confirm('Το σχέδιο δεν έχει κλειστό περίγραμμα. Να ανοίξει το 3D χωρίς σχήμα κήπου;')) return;
+  openFlora(client,null,p);
+}
+function floraFromMeasure(){ var r=mkRec(); if(!r.client){ alert('Η μέτρηση δεν έχει πελάτη.'); return; } openFlora(r.client,null,floraPlotMeasure(r)); }
+function floraThumb(u){ var m=String(u||'').match(/\/d\/([^/?]+)/)||String(u||'').match(/[?&]id=([^&]+)/); return m?'https://lh3.googleusercontent.com/d/'+m[1]+'=w400':''; }
+function floraListHtml(c){
+  var L=_f3d[c.name], desk=floraDesk(), cn=tdEsc(c.name).replace(/'/g,"\\'");
+  var h='';
+  if(L==null) h='<div style="font-size:13px;color:var(--tx2)">Φόρτωση…</div>';
+  else if(!L.length) h='<div style="font-size:13px;color:var(--tx2)">Δεν υπάρχει 3D σχέδιο ακόμα.</div>';
+  else h='<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px">'+L.map(function(d){
+      var s={}; try{ s=JSON.parse(d.summary||'{}'); }catch(x){} var th=floraThumb(d.imageUrl);
+      var info=[s.plants?s.plants+' φυτά':'',s.plotArea?Math.round(s.plotArea)+' τ.μ.':''].filter(Boolean).join(' · ');
+      return '<div style="border:1px solid var(--brd,#E5E0D3);border-radius:12px;overflow:hidden;background:#fff">'
+        +(th?'<a href="'+tdEsc(d.imageUrl)+'" target="_blank" rel="noopener" style="display:block;aspect-ratio:4/3;background:#EEF2EC url(\''+th+'\') center/cover"></a>':'<div style="aspect-ratio:4/3;background:#EEF2EC;display:flex;align-items:center;justify-content:center;font-size:28px">🌳</div>')
+        +'<div style="padding:8px 10px"><div style="font-weight:700;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+tdEsc(d.name||'3D σχέδιο')+'</div>'
+        +'<div style="font-size:11.5px;color:var(--tx2)">'+String(d.savedAt||'').slice(0,10).split('-').reverse().join('/')+(info?' · '+info:'')+'</div>'
+        +(desk?'<button class="btn btn-g btn-sm" style="margin-top:6px;width:100%" onclick="openFlora(\''+cn+'\',\''+tdEsc(d.id)+'\')">Άνοιγμα 3D</button>':'')+'</div></div>'; }).join('')+'</div>';
+  if(desk) h+='<button class="btn btn-out btn-sm" style="margin-top:10px" onclick="floraNew(\''+cn+'\')">＋ Νέο 3D σχέδιο</button>';
+  else if(L&&L.length) h+='<div style="font-size:11.5px;color:var(--tx2);margin-top:8px">Πάτα την εικόνα για να τη δεις. Το 3D ανοίγει από υπολογιστή.</div>';
+  return h;
+}
+function floraCardHtml(c){
+  try{
+    if(_f3d[c.name]===undefined){ _f3d[c.name]=null; floraFetch(c.name); }
+    if(!floraDesk()&&_f3d[c.name]&&!_f3d[c.name].length) return '';
+    return '<div class="dcard"><div class="sct">🌳 3D σχέδια</div><div id="f3d-box" data-c="'+tdEsc(c.name)+'">'+floraListHtml(c)+'</div></div>';
+  }catch(e){ return ''; }
+}
+function floraFetch(name){
+  try{ google.script.run.withSuccessHandler(function(L){ _f3d[name]=Array.isArray(L)?L:[]; floraRefresh(name); })
+    .withFailureHandler(function(){ _f3d[name]=[]; floraRefresh(name); }).listDesigns3D(floraEm(),name); }catch(e){ _f3d[name]=[]; }
+}
+function floraRefresh(name){ var b=document.getElementById('f3d-box'); if(!b||b.getAttribute('data-c')!==tdEsc(name)) { if(_f3d[name]===undefined) floraFetch(name); return; }
+  if(_f3d[name]===undefined){ _f3d[name]=null; floraFetch(name); }
+  b.innerHTML=floraListHtml({name:name}); if(!floraDesk()&&_f3d[name]&&!_f3d[name].length){ var cd=b.closest('.dcard'); if(cd) cd.remove(); } }
+
 /* ===== NAV ===== */
 var PAGE_TITLES={viva:'Viva',rem:'Υπενθυμίσεις',mydata:'myDATA',today:'Σήμερα',owed:'Οφειλές',more:'Περισσότερα',clients:'Συντηρήσεις',ekta:'Κατασκευές/Καθαρισμοί',pelat:'Πελατολόγιο',fin:'Οικονομικά',docs:'Τιμολόγια',quote:'Προσφορά',reports:'Αναφορές',supply:'Αναλώσιμα',map:'Χάρτης',plants:'Φυτά',design:'Σχέδιο Κήπου',appts:'Δουλειές',archive:'Αρχείο',detail:'Πελάτης',edet:'Έκτακτη'};
 
@@ -6552,6 +6668,7 @@ function renderDet(id){
         }).join('')
         +'</div></div>';
     })()
+    +floraCardHtml(c)
     +'<div class="dcard"><div class="sct">Σημειώσεις</div>'
     +'<textarea class="nta" id="nta-'+c.id+'">'+(c.notes||'')+'</textarea>'
     +'<button class="snb" onclick="saveNote(\''+c.id+'\')">Αποθήκευση σημειώσεων</button>'
