@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>FloraStudio — 3D Σχεδιασμός Κήπου</title>
+<!-- KiposPro έκδοση 2026-12-07b: επιλογή περίφραξης, ελεύθερη τοποθέτηση, ευρύχωρο -->
 <style>
 :root{
   --bg:#f3f5f1; --panel:#ffffff; --line:#e2e6de; --ink:#1f2a1f; --muted:#6b776a;
@@ -194,7 +195,7 @@ select#quality{padding:6px 8px}
     <div id="plotInfo" class="plotinfo"></div>
     <div class="row"><label>Επιφάνεια εδάφους</label><select id="gGround"></select></div>
     <div class="row"><label>Μέτρα στις πλευρές</label><input type="checkbox" id="gDims"></div>
-    <div class="row"><label>Περίφραξη</label><input type="checkbox" id="gFence"></div>
+    <div class="row"><label>Περίφραξη</label><select id="gFence"><option value="none">Καμία</option><option value="wood">Ξύλινη</option><option value="metal">Μεταλλική</option><option value="wall">Μαντρότοιχος</option><option value="lowwall">Χαμηλό τοιχίο + κάγκελο</option><option value="hedge">Φράχτης από φυτά</option></select></div>
     <div class="sec">Ήλιος & προσανατολισμός</div>
     <div class="row"><label>Βορράς (°)</label><input type="range" id="gNorth" min="0" max="359"><span id="gNorthV" class="muted" style="width:34px">0°</span></div>
     <div class="row"><label>Γεωγρ. πλάτος</label><input type="number" id="gLat" min="30" max="45" step="0.5"></div>
@@ -379,7 +380,7 @@ const UNRIPE=new THREE.Color('#6e9a2c');
 let state=null, selId=null, mode=null, showRings=false, is2D=false;
 const undoStack=[], redoStack=[];
 const uid=()=>Math.random().toString(36).slice(2,9);
-function defaultState(){ return {name:'Ο κήπος μου',garden:{w:20,d:16,ground:'lawn',fence:true,north:0,lat:38,snap:false,shape:'rect',dims:true},plants:[],elements:[],custom:[],year:0,month:5,hour:16}; }
+function defaultState(){ return {name:'Ο κήπος μου',garden:{w:20,d:16,ground:'lawn',fence:'none',north:0,lat:38,snap:false,shape:'rect',dims:true},plants:[],elements:[],custom:[],year:0,month:5,hour:16}; }
 function demoState(){
   const s=defaultState(); s.name='Παράδειγμα — Κήπος με πισίνα';
   const E=(kind,x,z,w,d,rot=0)=>s.elements.push({id:uid(),kind,x,z,w,d,rot});
@@ -803,6 +804,7 @@ const world=new THREE.Group(); scene.add(world);
 const entityRoot=new THREE.Group(); scene.add(entityRoot);
 const outerGeo=worldUV(new THREE.PlaneGeometry(900,900).rotateX(-Math.PI/2),2.2);
 const outer=mesh(outerGeo,surfMat('lawn','#b9c4a4'),false); outer.position.y=-0.03; scene.add(outer);
+function fenceKind(f){ if(f===true) return 'wood'; if(!f||f===false) return 'none'; return ['wood','metal','wall','lowwall','hedge'].indexOf(f)>=0?f:'none'; }
 function buildWorld(){
   world.clear(); updateBBox(); const P=plotPoly(); const g=state.garden; if(!SURF[g.ground]) g.ground='lawn';
   const shape=new THREE.Shape(P.map(([x,z])=>new THREE.Vector2(x,-z))); const geo=new THREE.ShapeGeometry(shape); geo.rotateX(-Math.PI/2); geo.computeVertexNormals(); worldUV(geo,SURF[g.ground].size);
@@ -810,15 +812,25 @@ function buildWorld(){
   const curb=surfMat('slabs'), wood=mat('#7d6146'), FH=1.6;
   for(let i=0;i<P.length;i++){ const a=P[i],b=P[(i+1)%P.length]; const len=Math.hypot(b[0]-a[0],b[1]-a[1]); if(len<0.01) continue; const ang=Math.atan2(b[1]-a[1],b[0]-a[0]), mx=(a[0]+b[0])/2, mz=(a[1]+b[1])/2;
     const c=mesh(worldUV(new THREE.BoxGeometry(len+0.15,0.12,0.15),1.2),curb); c.position.set(mx,0.06,mz); c.rotation.y=-ang; world.add(c);
-    if(g.fence){ const n=Math.max(1,Math.round(len/2.2)); for(let k=0;k<=n;k++){ const p=mesh(new THREE.BoxGeometry(0.1,FH,0.1),wood); p.position.set(a[0]+(b[0]-a[0])*k/n,FH/2,a[1]+(b[1]-a[1])*k/n); world.add(p); }
-      for(let k=0;k<6;k++){ const r=mesh(new THREE.BoxGeometry(len,0.15,0.025),mat(k%2?'#8a6c4f':'#7a5e44')); r.position.set(mx,0.25+k*0.24,mz); r.rotation.y=-ang; world.add(r); } } }
-  if(g.dims!==false){ const dg=new THREE.Group(); dg.name='dims'; edgeDims(P,dg,{off:g.fence?1.6:1}); world.add(dg); }
+    const fk=fenceKind(g.fence), at=(t)=>[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t];
+    const seg=(gw,h,y,dpt,m)=>{ const r=mesh(worldUV(new THREE.BoxGeometry(gw,h,dpt),1.2),m); r.position.set(mx,y,mz); r.rotation.y=-ang; world.add(r); return r; };
+    if(fk==='wood'){ const n=Math.max(1,Math.round(len/2.2)); for(let k=0;k<=n;k++){ const q=at(k/n), p=mesh(new THREE.BoxGeometry(0.1,FH,0.1),wood); p.position.set(q[0],FH/2,q[1]); world.add(p); }
+      for(let k=0;k<6;k++) seg(len,0.15,0.25+k*0.24,0.025,mat(k%2?'#8a6c4f':'#7a5e44')); }
+    else if(fk==='metal'){ const mt=mat('#3b3f44',{r:0.45}), MH=1.5, n=Math.max(1,Math.round(len/2.4)), nb=Math.max(2,Math.round(len/0.14));
+      for(let k=0;k<=n;k++){ const q=at(k/n), p=mesh(new THREE.BoxGeometry(0.07,MH+0.05,0.07),mt); p.position.set(q[0],(MH+0.05)/2,q[1]); world.add(p); }
+      seg(len,0.04,0.12,0.04,mt); seg(len,0.04,MH-0.05,0.04,mt);
+      for(let k=1;k<nb;k++){ const q=at(k/nb), p=mesh(new THREE.BoxGeometry(0.018,MH-0.1,0.018),mt,false); p.position.set(q[0],MH/2,q[1]); world.add(p); } }
+    else if(fk==='wall'){ seg(len+0.25,1.8,0.9,0.25,mat('#e6dfd1')); seg(len+0.35,0.07,1.835,0.33,mat('#b9b2a5')); }
+    else if(fk==='lowwall'){ const mt=mat('#3b3f44',{r:0.45}), nb=Math.max(2,Math.round(len/0.14)); seg(len+0.25,0.6,0.3,0.25,mat('#e6dfd1')); seg(len+0.33,0.05,0.625,0.31,mat('#b9b2a5'));
+      seg(len,0.04,1.55,0.04,mt); for(let k=1;k<nb;k++){ const q=at(k/nb), p=mesh(new THREE.BoxGeometry(0.018,0.92,0.018),mt,false); p.position.set(q[0],0.65+0.46,q[1]); world.add(p); } }
+    else if(fk==='hedge'){ const hm=mat('#3f6a33'); seg(len+0.6,1.5,0.75,0.7,hm); seg(len+0.4,0.12,1.55,0.55,mat('#4f7c3d')); } }
+  if(g.dims!==false){ const dg=new THREE.Group(); dg.name='dims'; edgeDims(P,dg,{off:fenceKind(g.fence)!=='none'?1.6:1}); world.add(dg); }
   // compass
   const ct=canvasTex((x,s)=>{x.clearRect(0,0,s,s);x.fillStyle='rgba(255,255,255,.85)';x.beginPath();x.arc(s/2,s/2,s/2-6,0,7);x.fill();x.fillStyle='#c0392b';x.beginPath();x.moveTo(s/2,22);x.lineTo(s/2+26,s/2);x.lineTo(s/2-26,s/2);x.fill();x.fillStyle='#444';x.beginPath();x.moveTo(s/2,s-22);x.lineTo(s/2+26,s/2);x.lineTo(s/2-26,s/2);x.fill();x.fillStyle='#c0392b';x.font='bold 46px sans-serif';x.textAlign='center';x.fillText('Β',s/2,s/2+70);});
   ct.wrapS=ct.wrapT=THREE.ClampToEdgeWrapping;
   const cg=new THREE.Group(); const cp=new THREE.Mesh(new THREE.PlaneGeometry(2.4,2.4),new THREE.MeshBasicMaterial({map:ct,transparent:true})); cp.rotation.x=-Math.PI/2; cg.add(cp);
   cg.position.set(g.cx+g.w/2+3,0.03,g.cz+g.d/2+3); cg.rotation.y=-THREE.MathUtils.degToRad(g.north); world.add(cg);
-  const sz=Math.max(g.w,g.d)/2+14; Object.assign(sun.shadow.camera,{left:-sz,right:sz,top:sz,bottom:-sz,near:1,far:500}); sun.shadow.camera.updateProjectionMatrix();
+  const sz=Math.max(g.w,g.d)/2+FREE_M; Object.assign(sun.shadow.camera,{left:-sz,right:sz,top:sz,bottom:-sz,near:1,far:500}); sun.shadow.camera.updateProjectionMatrix();
   updateSun(); renderPlotUI();
 }
 function updateSun(){
@@ -908,8 +920,8 @@ function select(id){ selId=id; refreshRings(); updateSelBox(); renderInspector()
 
 /* ================= CAMERA ================= */
 function resize(){ const w=view.clientWidth,h=view.clientHeight; renderer.setSize(w,h,false); persp.aspect=w/h; persp.updateProjectionMatrix(); fitOrtho(); }
-function fitOrtho(){ const w=view.clientWidth,h=view.clientHeight,asp=w/h; const s=Math.max((state.garden.w||20)/asp,state.garden.d||16)*0.62+2; ortho.left=-s*asp; ortho.right=s*asp; ortho.top=s; ortho.bottom=-s; ortho.updateProjectionMatrix(); }
-function resetCamera(){ updateBBox(); const {w,d,cx,cz}=state.garden; const m=Math.max(w,d);
+function fitOrtho(){ const w=view.clientWidth,h=view.clientHeight,asp=w/h; const s=Math.max((state.garden.w||20)/asp,state.garden.d||16)*0.8+7; ortho.left=-s*asp; ortho.right=s*asp; ortho.top=s; ortho.bottom=-s; ortho.updateProjectionMatrix(); }
+function resetCamera(){ updateBBox(); const {w,d,cx,cz}=state.garden; const m=Math.max(w,d)*1.3+8;
   if(is2D){ camera=ortho; ortho.position.set(cx,150,cz+0.001); ortho.zoom=1; fitOrtho(); }
   else { camera=persp; persp.position.set(cx+m*0.55,m*0.62,cz+m*0.95); }
   makeControls(); controls.target.set(cx,0,cz); controls.update(); }
@@ -922,7 +934,7 @@ function setRay(e){ const r=renderer.domElement.getBoundingClientRect(); ndc.set
 function groundPt(){ const p=new THREE.Vector3(); return ray.ray.intersectPlane(gPlane,p)?p:null; }
 function pick(){ const ms=[]; entityRoot.traverse(o=>{ if(o.isMesh&&o.userData.pick) ms.push(o); }); const h=ray.intersectObjects(ms,false); return h.length?h[0].object.userData.pick:null; }
 const snap=v=>state.garden.snap?Math.round(v/0.25)*0.25:Math.round(v*100)/100;
-const clampG=(x,z)=>{ const P=plotPoly(); return inPoly(x,z,P)?[x,z]:nearestOnPoly(x,z,P); };
+const FREE_M=30; const clampG=(x,z)=>{ const g=state.garden; if(g.cx==null) updateBBox(); return [Math.min(Math.max(x,g.cx-g.w/2-FREE_M),g.cx+g.w/2+FREE_M),Math.min(Math.max(z,g.cz-g.d/2-FREE_M),g.cz+g.d/2+FREE_M)]; };
 function ghostify(g){ g.traverse(c=>{ if(c.isMesh){ c.material=c.material.clone(); c.material.transparent=true; c.material.opacity=0.55; c.material.depthWrite=false; c.castShadow=false; c.userData.pick=null; } }); return g; }
 function setMode(m){
   if(m&&tool){ tool=null; toolG.clear(); $('#measureBtn').classList.remove('on'); refreshHandles(); }
@@ -1276,13 +1288,13 @@ function renderPlotUI(){ const g=state.garden, P=plotPoly(); const poly=g.shape=
 /* ---- material picker for drawing surfaces ---- */
 Object.entries(SURF).forEach(([k,v])=>{ if(k==='drywall') return; const b=document.createElement('button'); b.dataset.m=k; b.innerHTML=`<img src="${A(k+'_c.jpg')}" alt="">${v.name}`;
   b.onclick=()=>startTool(tool?.type==='draw'&&tool.mat===k?null:{type:'draw',purpose:'area',mat:k,pts:[],typed:''}); $('#matGrid').appendChild(b); });
-$('#gFence').onchange=e=>gset('fence',e.target.checked);
+$('#gFence').onchange=e=>gset('fence',e.target.value);
 $('#gNorth').oninput=e=>{ state.garden.north=+e.target.value; $('#gNorthV').textContent=e.target.value+'°'; buildWorld(); }; $('#gNorth').onchange=save;
 $('#gLat').onchange=e=>gset('lat',+e.target.value,false);
 $('#gSnap').onchange=e=>{ state.garden.snap=e.target.checked; save(); };
 $('#demoBtn').onclick=()=>{ pushHistory(); state=demoState(); afterLoad(true); };
 $('#clearBtn').onclick=()=>{ if(!confirm('Να ξεκινήσει νέος κενός κήπος; (Μπορείς να το αναιρέσεις με Ctrl+Z)')) return; pushHistory(); const g=state.garden, cu=state.custom; state=defaultState(); state.garden={...g}; state.custom=cu||[]; afterLoad(); };
-function syncSettings(){ const g=state.garden; renderPlotUI(); $('#gFence').checked=g.fence; $('#gNorth').value=g.north; $('#gNorthV').textContent=g.north+'°'; $('#gLat').value=g.lat||38; $('#gSnap').checked=!!g.snap; $('#projName').value=state.name||''; }
+function syncSettings(){ const g=state.garden; renderPlotUI(); $('#gFence').value=fenceKind(g.fence); $('#gNorth').value=g.north; $('#gNorthV').textContent=g.north+'°'; $('#gLat').value=g.lat||38; $('#gSnap').checked=!!g.snap; $('#projName').value=state.name||''; }
 function afterLoad(cam){ if(state.garden.ground==='grass') state.garden.ground='lawn'; plotPoly(); updateBBox(); registerCustom(); renderPlantList(); select(null); setMode(null); buildWorld(); rebuildAll(); syncSettings(); renderMonths(); applyTime(); updUndo(); save(); if(cam) resetCamera(); }
 
 /* ================= KiposPro BRIDGE (postMessage, see KIPOSPRO_INTEGRATION.md) ================= */
