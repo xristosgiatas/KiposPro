@@ -4735,7 +4735,17 @@ function pfLS(k,v){ try{ if(v===undefined){ var r=localStorage.getItem(k); retur
 function pfTarget(){ var t=parseFloat(localStorage.getItem('kp_pf_target')); return isNaN(t)?25:t; }
 function pfPeopleDef(){ var p=parseInt(localStorage.getItem('kp_pf_people'),10); return p>0?Math.min(p,4):2; }
 function pfEmpDef(){ var p=parseInt(localStorage.getItem('kp_pf_emp'),10); return p>=0?p:0; }
-function pfWage(){ var w=parseFloat(localStorage.getItem('kp_pf_wage')); return isNaN(w)?0:w; }
+/* Υπάλληλος: πληρώνεται με τη μέρα (π.χ. 50 €), ό,τι ώρες κι αν δουλέψει */
+function pfWage(){ var w=parseFloat(localStorage.getItem('kp_pf_wday')); return isNaN(w)?50:w; }
+var _pfRate={};
+/* Για κάθε μέρα: πόσο κοστίζει κάθε ώρα υπαλλήλου = (μεροκάματο × υπάλληλοι) ÷ ώρες υπαλλήλων εκείνη τη μέρα */
+function pfBuildRate(){
+  var d={}, w=pfWage();
+  (visits||[]).forEach(function(v){ var t=pfVisitMin(v); if(!t||!t.emp) return; var k=v.date, hh=(t.work+t.travel)/60;
+    if(!d[k]) d[k]={h:0,n:0}; d[k].h+=hh*t.emp; d[k].n=Math.max(d[k].n,t.emp); });
+  _pfRate={}; Object.keys(d).forEach(function(k){ _pfRate[k]=d[k].h>0?w*d[k].n/d[k].h:0; });
+}
+function pfEmpCost(v,t){ if(!t||!t.emp) return 0; return (t.work+t.travel)/60*t.emp*(_pfRate[v.date]||0); }
 /* Ομάδα σήμερα: εσείς (ιδιοκτήτες) + υπάλληλοι */
 function pfDay0(){ var d=pfLS('kp_pf_day'); return (d&&d.day===toLocalISO(new Date())&&d.n>0)?d:null; }
 function pfDayPeople(){ var d=pfDay0(); return d?d.n:0; }
@@ -4977,24 +4987,24 @@ function pfStats(c,y,m){
   var pre=pfPre();
   var vs=(visits||[]).filter(function(v){ return String(v.clientId)===String(c.id) && String(v.date||'').indexOf(pre)===0; });
   vs.sort(function(a,b){ return String(a.date).localeCompare(String(b.date)); });
-  var rev=pfRevPerVisit(c), timed=0, manH=0, work=0, travel=0, errand=0, empCost=0, wage=pfWage();
-  vs.forEach(function(v){ var t=pfVisitMin(v); if(!t) return; var hh=(t.work+t.travel)/60; timed++; manH+=hh*t.people; empCost+=hh*t.emp*wage; work+=t.work; travel+=t.travel; errand+=t.errand; });
+  var rev=pfRevPerVisit(c), timed=0, manH=0, work=0, travel=0, errand=0, empCost=0;
+  vs.forEach(function(v){ var t=pfVisitMin(v); if(!t) return; var hh=(t.work+t.travel)/60; timed++; manH+=hh*t.people; empCost+=pfEmpCost(v,t); work+=t.work; travel+=t.travel; errand+=t.errand; });
   /* € που μένουν σε ΕΣΑΣ ανά δική σας ώρα (αφού πληρωθεί ο υπάλληλος) */
   var eph=manH>0?(rev*timed-empCost)/manH:null;
   return {c:c,visits:vs,timed:timed,rev:rev,manH:manH,empCost:empCost,eph:eph,avgWork:timed?work/timed:0,avgTravel:timed?travel/timed:0,errand:errand,travelShare:(work+travel)?travel/(work+travel):0};
 }
 /* Με ή χωρίς υπάλληλο: πόσα μένουν σε εσάς ανά δική σας ώρα */
 function pfByPeople(stats){
-  var g={}, wage=pfWage();
+  var g={};
   stats.forEach(function(s){ s.visits.forEach(function(v){ var t=pfVisitMin(v); if(!t) return;
     var k=t.emp?'with':'without', hh=(t.work+t.travel)/60; if(!g[k]) g[k]={n:0,rev:0,ownH:0,cost:0,clockMin:0};
-    g[k].n++; g[k].rev+=s.rev; g[k].ownH+=hh*t.people; g[k].cost+=hh*t.emp*wage; g[k].clockMin+=t.work; }); });
+    g[k].n++; g[k].rev+=s.rev; g[k].ownH+=hh*t.people; g[k].cost+=pfEmpCost(v,t); g[k].clockMin+=t.work; }); });
   return g;
 }
 function pfByPeopleHtml(stats){
   var g=pfByPeople(stats); if(!g.with&&!g.without) return '';
   var h='<div style="margin-top:12px;border-top:1px solid #EEE9DC;padding-top:10px"><div style="font-size:12.5px;font-weight:700;color:#3D3A33;margin-bottom:6px">ΑΞΙΖΕΙ Ο ΥΠΑΛΛΗΛΟΣ;</div>';
-  if(!pfWage()) h+='<div style="font-size:12.5px;color:#7A4E0E;margin-bottom:6px">⚠ Βάλε πιο κάτω πόσο κοστίζει ο υπάλληλος την ώρα, αλλιώς η σύγκριση δεν είναι σωστή.</div>';
+
   h+='<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;text-align:center">';
   var e={};
   [['without','Χωρίς υπάλληλο'],['with','Με υπάλληλο']].forEach(function(k){ var x=g[k[0]];
@@ -5024,7 +5034,7 @@ function pfSetMode(m){ _pfMode=m; renderPerf(); }
 function pfSetTarget(v){ var n=parseFloat(String(v).replace(',','.')); if(!isNaN(n)&&n>0){ localStorage.setItem('kp_pf_target',String(n)); renderPerf(); } }
 function pfSetPeopleDef(n){ localStorage.setItem('kp_pf_people',String(n)); renderPerf(); }
 function pfSetEmpDef(n){ localStorage.setItem('kp_pf_emp',String(n)); renderPerf(); }
-function pfSetWage(v){ var n=parseFloat(String(v).replace(',','.')); localStorage.setItem('kp_pf_wage',String(isNaN(n)?0:Math.max(0,n))); renderPerf(); }
+function pfSetWage(v){ var n=parseFloat(String(v).replace(',','.')); localStorage.setItem('kp_pf_wday',String(isNaN(n)?0:Math.max(0,n))); renderPerf(); }
 function pfTeamRow(label,n,e,fn,fe,col,bold){
   function b(f,v,cur){ var on=v===cur; return '<button class="btn pfb" onclick="'+f+'('+v+')" aria-pressed="'+on+'" style="min-width:40px;'+(on?'background:'+col+';color:#fff':'')+'">'+v+'</button>'; }
   return '<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:8px;font-size:13px"><span style="min-width:72px">'+(bold?'<b>'+label+':</b>':label+':')+'</span>'
@@ -5033,6 +5043,7 @@ function pfTeamRow(label,n,e,fn,fe,col,bold){
 function pfToggleRow(cid){ _pfOpen[cid]=!_pfOpen[cid]; renderPerf(); }
 function renderPerf(){
   var root=document.getElementById('perf-root'); if(!root) return;
+  pfBuildRate();
   var stats=pfActive().map(function(c){ return pfStats(c,_pfY,_pfM); });
   var withT=stats.filter(function(s){ return s.eph!=null; }).sort(function(a,b){ return b.eph-a.eph; });
   var noT=stats.filter(function(s){ return s.eph==null; }).sort(function(a,b){ return String(a.c.name).localeCompare(String(b.c.name),'el'); });
@@ -5067,7 +5078,7 @@ function renderPerf(){
   if(withT.length) h+='<div style="font-size:13px;margin-top:10px;color:#3D3A33">Καλύτερος: <b>'+pfEsc(withT[0].c.name)+'</b> ('+withT[0].eph.toFixed(1)+' €) · Χειρότερος: <b>'+pfEsc(withT[withT.length-1].c.name)+'</b> ('+withT[withT.length-1].eph.toFixed(1)+' €)</div>';
   h+='<div style="display:flex;gap:14px;flex-wrap:wrap;align-items:center;margin-top:10px;font-size:13px">'
     +'<label for="pf-target">Στόχος €/ώρα</label><input id="pf-target" type="number" inputmode="decimal" value="'+t+'" style="width:70px;padding:6px;border:1px solid #C9C2B0;border-radius:8px" onchange="pfSetTarget(this.value)">'
-    +'<label for="pf-wage">Υπάλληλος €/ώρα</label><input id="pf-wage" type="number" inputmode="decimal" value="'+(pfWage()||'')+'" placeholder="π.χ. 7" style="width:70px;padding:6px;border:1px solid #C9C2B0;border-radius:8px" onchange="pfSetWage(this.value)">'
+    +'<label for="pf-wage">Υπάλληλος €/ημέρα</label><input id="pf-wage" type="number" inputmode="decimal" value="'+pfWage()+'" placeholder="50" style="width:70px;padding:6px;border:1px solid #C9C2B0;border-radius:8px" onchange="pfSetWage(this.value)">'
     +'</div>'+pfTeamRow('Σήμερα',pfPeople(),pfEmp(),'pfSetDayPeople','pfSetDayEmp','#1F5C3A',true)
     +pfTeamRow('Συνήθως',pfPeopleDef(),pfEmpDef(),'pfSetPeopleDef','pfSetEmpDef','#5E5A50',false)
     +pfByPeopleHtml(stats)+'</div>';
@@ -5104,7 +5115,7 @@ function renderPerf(){
   }
   withT.forEach(function(s){ h+=row(s); });
   if(noT.length){ h+='<div class="td-sec" style="margin:14px 2px 8px">ΧΩΡΙΣ ΧΡΟΝΟ ΣΕ ΑΥΤΗ ΤΗΝ ΠΕΡΙΟΔΟ</div>'; noT.forEach(function(s){ h+=row(s); }); }
-  h+='<div style="font-size:12px;color:#5E5A50;margin:12px 2px 30px">€ ανά ώρα = (τιμή επίσκεψης − κόστος υπαλλήλου) ÷ (ώρες στον κήπο + δρόμος) × εσείς. Τιμή επίσκεψης = μηνιαία τιμή ÷ επισκέψεις τον μήνα. Οι έκτακτες έξοδοι δεν μετράνε.</div></div>';
+  h+='<div style="font-size:12px;color:#5E5A50;margin:12px 2px 30px">€ ανά ώρα = (τιμή επίσκεψης − κόστος υπαλλήλου) ÷ (ώρες στον κήπο + δρόμος) × εσείς. Το μεροκάματο του υπαλλήλου μοιράζεται στους κήπους της μέρας ανάλογα με τις ώρες. Τιμή επίσκεψης = μηνιαία τιμή ÷ επισκέψεις τον μήνα. Οι έκτακτες έξοδοι δεν μετράνε.</div></div>';
   root.innerHTML=h;
 }
 function pfAdopt(sid){
