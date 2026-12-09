@@ -1015,6 +1015,7 @@ body.d-fs #d-row-zones .zone-btn{padding:4px 9px;font-size:11.5px}
     <button class="si" onclick="go('archive')" id="nav-archive"><span class="si-ic"><svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3.5" width="14" height="4" rx="1"/><path d="M4.6 7.5v9h10.8v-9M8 11.5h4"/></svg></span>Αρχείο</button>
     <button class="si" onclick="go('pelat')" id="nav-pelat"><span class="si-ic"><svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="14" height="12" rx="2"/><circle cx="8" cy="9" r="1.7"/><path d="M5.4 13.8c0-1.6 1.2-2.4 2.6-2.4s2.6.8 2.6 2.4M13 8.6h2.4M13 11.6h2.4"/></svg></span>Πελατολόγιο</button>
     <button class="si" onclick="go('fin')" id="nav-fin"><span class="si-ic"><svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 16.5h13"/><path d="M5.5 16.5v-3.5M9 16.5v-7.5M12.5 16.5v-5M16 16.5v-9.5"/></svg></span>Οικονομικά</button>
+    <button class="si" onclick="go('perf')" id="nav-perf"><span class="si-ic"><svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10" cy="11" r="6.5"/><path d="M10 11 13 7.5M10 2.5v2"/></svg></span>Απόδοση κήπων</button>
     <button class="si" onclick="kpZoomCycle()" id="nav-zoom"><span class="si-ic"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4M8 11h6"/></svg></span>Μέγεθος οθόνης</button>
     <button class="si" onclick="kpSetView('mob')" id="nav-viewmob"><span class="si-ic"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M11 18.5h2"/></svg></span>Έκδοση κινητού</button>
     <button class="si" onclick="go('rem')" id="nav-rem"><span class="si-ic"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg></span>Υπενθυμίσεις</button>
@@ -1153,6 +1154,7 @@ body.d-fs #d-row-zones .zone-btn{padding:4px 9px;font-size:11.5px}
   <div class="page" id="pg-rem"><div id="rem-root"></div></div>
   <div class="page" id="pg-viva"><div id="viva-root"></div></div>
   <div class="page" id="pg-mydata"><div id="md-root"></div></div>
+  <div class="page" id="pg-perf"><style>.pfb{background:#EFEBE0;color:#24302A}</style><div id="perf-root"></div></div>
   <!-- ΕΣΟΔΑ / ΕΞΟΔΑ -->
   <div class="page" id="pg-fin">
     <div class="pt">Οικονομικά</div>
@@ -1977,9 +1979,10 @@ function renderOwed(){
 var MORE_IC_MK='<path d="M3 21 21 3"/><path d="M3 21h18V3"/><path d="M8 21v-3M13 21v-3M18 21v-3M21 8h-3M21 13h-3"/>';
 var MORE_IC={"VV":"<rect x=\"3\" y=\"6\" width=\"18\" height=\"13\" rx=\"2\"/><path d=\"M3 10h18M7 15h4\"/>","ZM":"<circle cx=\"11\" cy=\"11\" r=\"7\"/><path d=\"m20 20-4-4M8 11h6\"/>","PC":"<rect x=\"3\" y=\"4\" width=\"18\" height=\"12\" rx=\"2\"/><path d=\"M8 20h8M12 16v4\"/>","UP":"<path d=\"M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9\"/><path d=\"M10.3 21a1.94 1.94 0 0 0 3.4 0\"/>","MD":"<path d=\"M4 20V10M10 20V4M16 20v-7M22 20H2\"/>","RV":"<rect x=\"3\" y=\"4\" width=\"18\" height=\"17\" rx=\"3\"/><path d=\"M3 9h18M8 2v4M16 2v4M12 13v3l2 1\"/>","KA":"<path d=\"M3 17 17 3l4 4L7 21H3z\"/><path d=\"m6 14 2 2M9 11l2 2M12 8l2 2M15 5l2 2\"/>","PR":"<path d=\"M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z\"/><path d=\"M14 3v5h5M9 13h6M9 17h4\"/>","AN":"<path d=\"M21 15a2 2 0 0 1-2 2H8l-5 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z\"/><path d=\"M12 7v4M12 14h.01\"/>","SX":"<path d=\"M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h7\"/><path d=\"M14 3l5 5h-5z\"/><path d=\"M8 10h4M8 14h3\"/><path d=\"m15 21 6-6-2-2-6 6v2z\"/>","FY":"<path d=\"M11 20A7 7 0 0 1 4 13c0-5 4-9 16-10-1 12-5 16-10 16\"/><path d=\"M4 21c3-6 7-9 11-11\"/>","XA":"<path d=\"M9 4 3 6v14l6-2 6 2 6-2V4l-6 2z\"/><path d=\"M9 4v14M15 6v14\"/>","AR":"<rect x=\"3\" y=\"4\" width=\"18\" height=\"5\" rx=\"1\"/><path d=\"M5 9v10a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V9M10 13h4\"/>","OI":"<path d=\"M3 3v18h18\"/><path d=\"m7 15 4-4 3 3 5-6\"/>","TI":"<path d=\"M5 3h14v18l-3-2-2 2-2-2-2 2-2-2-3 2z\"/><path d=\"M9 8h6M9 12h6\"/>","AL":"<path d=\"M21 8 12 3 3 8v8l9 5 9-5z\"/><path d=\"m3 8 9 5 9-5M12 13v8\"/>"};
 MORE_IC.MK=MORE_IC_MK;
+MORE_IC.AP='<circle cx="12" cy="13" r="8"/><path d="m12 13 4-4.5M12 3v2"/>';
 var MORE_TILES=[
   ['ΔΟΥΛΕΙΑ',[['rem','Υπενθυμίσεις','UP'],['quote','Προσφορά','PR'],['reports','Αναφορές πελατών','AN'],['mk','Μέτρα κήπου','MK'],['design','Σχέδιο κήπου','SX'],['plants','Οδηγός φυτών','FY'],['map','Χάρτης','XA'],['archive','Αρχείο','AR']]],
-  ['ΟΙΚΟΝΟΜΙΚΑ',[['fin','Οικονομικά','OI'],['mydata','myDATA','MD'],['viva','Viva','VV'],['docs','Τιμολόγια','TI'],['supply','Αναλώσιμα','AL']]],
+  ['ΟΙΚΟΝΟΜΙΚΑ',[['perf','Απόδοση κήπων','AP'],['fin','Οικονομικά','OI'],['mydata','myDATA','MD'],['viva','Viva','VV'],['docs','Τιμολόγια','TI'],['supply','Αναλώσιμα','AL']]],
   ['ΡΥΘΜΙΣΕΙΣ',[['viewpc','Έκδοση υπολογιστή','PC'],['zoom','Μέγεθος οθόνης','ZM']]]
 ];
 function renderMore(){
@@ -4724,8 +4727,356 @@ function floraRefresh(name){ var b=document.getElementById('f3d-box'); if(!b||b.
   if(_f3d[name]===undefined){ _f3d[name]=null; floraFetch(name); }
   b.innerHTML=floraListHtml({name:name}); if(!floraDesk()&&_f3d[name]&&!_f3d[name].length){ var cd=b.closest('.dcard'); if(cd) cd.remove(); } }
 
+
+/* ===== ΑΠΟΔΟΣΗ ΚΗΠΩΝ + ΑΥΤΟΜΑΤΗ ΚΑΤΑΓΡΑΦΗ ΩΡΑΣ (GPS) ===== */
+var PF_R_IN=80, PF_R_OUT=120, PF_CONFIRM_MS=30000, PF_CLOSE_MS=3*3600000, PF_TRAVEL_MAX=120;
+var _pfMode='m', _pfM=new Date().getMonth(), _pfY=new Date().getFullYear(), _pfOpen={}, _pfWatch=null, _pfLastFix=0, _pfGeoBusy=false;
+function pfLS(k,v){ try{ if(v===undefined){ var r=localStorage.getItem(k); return r?JSON.parse(r):null; } localStorage.setItem(k,JSON.stringify(v)); }catch(e){ return null; } }
+function pfTarget(){ var t=parseFloat(localStorage.getItem('kp_pf_target')); return isNaN(t)?25:t; }
+function pfPeople(){ var p=parseInt(localStorage.getItem('kp_pf_people'),10); return p>0?p:2; }
+function pfOn(){ return localStorage.getItem('kp_pf_on')!=='0'; }
+function pfEm(){ return window._kpEmail||localStorage.getItem('kipospro_email')||''; }
+function pfEsc(s){ return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];}); }
+function pfHM(ts){ if(!ts) return '--:--'; var d=new Date(Number(ts)); return ('0'+d.getHours()).slice(-2)+':'+('0'+d.getMinutes()).slice(-2); }
+function pfDur(min){ min=Math.round(min||0); var h=Math.floor(min/60), m=min%60; return h?(h+'ω'+(m?' '+m+'\'':'')):(m+'\''); }
+function pfDay(ts){ return toLocalISO(new Date(Number(ts))); }
+function pfDist(a,b){ var R=6371000, r=Math.PI/180, dLa=(b.lat-a.lat)*r, dLo=(b.lon-a.lon)*r;
+  var x=Math.sin(dLa/2)*Math.sin(dLa/2)+Math.cos(a.lat*r)*Math.cos(b.lat*r)*Math.sin(dLo/2)*Math.sin(dLo/2);
+  return 2*R*Math.asin(Math.sqrt(x)); }
+function pfActive(){ return (clients||[]).filter(function(c){ return String(c.archived)!=='1'; }); }
+function pfClient(cid){ return (clients||[]).find(function(c){ return String(c.id)===String(cid); }); }
+
+/* --- Θέσεις πελατών: πρώτα η χειροκίνητη («Είμαι εδώ»), μετά από τη διεύθυνση --- */
+function pfPos(c){
+  var man=pfLS('kp_pf_cpos')||{}; if(man[c.id]) return man[c.id];
+  if(!c.address) return null;
+  try{ var g=JSON.parse(localStorage.getItem('kipospro_geo')||'{}'); var k=norm(c.address); if(g[k]) return g[k]; }catch(e){}
+  return null;
+}
+function pfGeocodeAll(done){
+  if(_pfGeoBusy) return; _pfGeoBusy=true;
+  var list=pfActive().filter(function(c){ return c.address && !pfPos(c); }), i=0;
+  (function next(){
+    if(i>=list.length){ _pfGeoBusy=false; if(done) done(); return; }
+    var c=list[i++];
+    try{ geocode(c.address,function(){ setTimeout(next,1200); }); }catch(e){ setTimeout(next,1200); }
+  })();
+}
+function pfSetHere(cid){
+  if(!navigator.geolocation){ toast('Δεν υπάρχει GPS'); return; }
+  navigator.geolocation.getCurrentPosition(function(p){
+    var man=pfLS('kp_pf_cpos')||{}; man[cid]={lat:p.coords.latitude,lon:p.coords.longitude}; pfLS('kp_pf_cpos',man);
+    toast('Η θέση του κήπου αποθηκεύτηκε'); renderPerf();
+  },function(){ toast('Δεν βρέθηκε θέση — άνοιξε την τοποθεσία'); },{enableHighAccuracy:true,timeout:15000,maximumAge:0});
+}
+
+/* --- Καταγραφή --- */
+/* Κήποι στο πλάνο της ημέρας. Αν το πλάνο είναι άδειο, μετράνε όλοι. */
+function pfPlanned(day){
+  var ids={}, any=false;
+  (typeof schedule!=='undefined'&&schedule||[]).forEach(function(e){ if(e&&e.date===day&&e.clientId!=null&&e.clientId!==''){ ids[String(e.clientId)]=1; any=true; } });
+  /* ό,τι πατήθηκε «Επίσκεψη» σήμερα βγαίνει από το πλάνο — το κρατάμε */
+  pfSess().forEach(function(x){ if(x.day===day) ids[String(x.cid)]=1; });
+  return any?ids:null;
+}
+function pfNearest(pos,ts){
+  var best=null, plan=pfPlanned(pfDay(ts||Date.now()));
+  pfActive().forEach(function(c){ if(plan&&!plan[String(c.id)]) return; var p=pfPos(c); if(!p) return; var d=pfDist(pos,p); if(!best||d<best.d) best={c:c,d:d}; });
+  return best;
+}
+function pfTrk(){ return pfLS('kp_pf_trk')||{}; }
+function pfSess(){ return pfLS('kp_pf_sess')||[]; }
+function pfSaveSess(list){ pfLS('kp_pf_sess',list.slice(-300)); }
+
+function pfOnFix(p){
+  var ts=p.timestamp||Date.now(), pos={lat:p.coords.latitude,lon:p.coords.longitude}, spd=p.coords.speed;
+  if(p.coords.accuracy && p.coords.accuracy>150) return;
+  _pfLastFix=ts;
+  var T=pfTrk(), near=pfNearest(pos,ts);
+  if(T.cur && pfDay(T.cur.lastSeen)!==pfDay(ts)){ pfClose(T,T.cur.outSince||T.cur.lastSeen); T=pfTrk(); }
+  if(T.cur){
+    var cp=pfPos(pfClient(T.cur.cid)||{});
+    var d=cp?pfDist(pos,cp):99999;
+    if(d<=PF_R_IN){
+      var wasOut=!!T.cur.outSince;
+      if(T.cur.outSince){ T.cur.errandMin=(T.cur.errandMin||0)+Math.max(0,(ts-T.cur.outSince)/60000); T.cur.outSince=null; }
+      var back=wasOut; if(back){ var bc=pfClient(T.cur.cid); }
+      T.cur.lastSeen=ts; T.pend=null; pfLS('kp_pf_trk',T);
+      if(back) pfNotify('↩ Επιστροφή στον κήπο — '+(bc?bc.name:'')+' (η έξοδος δεν χρεώνεται)');
+      pfBadge(); return;
+    }
+    if(d>PF_R_OUT && !T.cur.outSince){
+      /* αν η οθόνη ήταν σβηστή (κενό στο σήμα), η αναχώρηση έγινε λίγο πριν από αυτό το σήμα */
+      var gap=ts-T.cur.lastSeen;
+      T.cur.outSince = gap>600000 ? Math.max(T.cur.lastSeen, ts-Math.min(300000,(d-PF_R_IN)/8*1000)) : T.cur.lastSeen;
+      var lc=pfClient(T.cur.cid); pfNotify('🚗 Αναχώρηση '+pfHM(T.cur.outSince)+' — '+(lc?lc.name:''));
+    }
+    if(T.cur.outSince && ts-T.cur.outSince>PF_CLOSE_MS){ pfClose(T,T.cur.outSince); T=pfTrk(); }
+    else pfLS('kp_pf_trk',T);
+    pfBadge();
+  }
+  /* πιθανή άφιξη σε (άλλον) κήπο */
+  var slow=(spd==null||isNaN(spd)||spd<3);
+  if(near && near.d<=PF_R_IN && slow && (!T.cur || String(near.c.id)!==String(T.cur.cid))){
+    if(T.pend && String(T.pend.cid)===String(near.c.id)){
+      if(ts-T.pend.ts>=PF_CONFIRM_MS){
+        if(T.cur) { pfClose(T,T.cur.outSince||T.cur.lastSeen); T=pfTrk(); }
+        var travel=null;
+        if(T.lastLeave && pfDay(T.lastLeave)===pfDay(T.pend.ts)){ var tm=(T.pend.ts-T.lastLeave)/60000; if(tm>=0&&tm<=PF_TRAVEL_MAX) travel=Math.round(tm); }
+        T.cur={cid:near.c.id,arriveTs:T.pend.ts,lastSeen:ts,outSince:null,errandMin:0,travelMin:travel,people:pfPeople(),sid:'s'+T.pend.ts};
+        T.pend=null; pfLS('kp_pf_trk',T);
+        pfUpsertSess(T.cur,false);
+        pfNotify('📍 Άφιξη '+pfHM(T.cur.arriveTs)+' — '+near.c.name);
+        if(document.getElementById('pg-perf')&&document.getElementById('pg-perf').classList.contains('on')) renderPerf();
+      }
+    } else { T.pend={cid:near.c.id,ts:ts}; pfLS('kp_pf_trk',T); }
+  } else if(T.pend && (!near || near.d>PF_R_OUT)) { T.pend=null; pfLS('kp_pf_trk',T); }
+  pfBadge();
+}
+/* Ειδοποίηση: μήνυμα + δόνηση */
+function pfNotify(msg){ try{ toast(msg); }catch(e){} try{ if(navigator.vibrate) navigator.vibrate([150,80,150]); }catch(e){} pfBadge(); }
+/* Ταμπελάκι που φαίνεται σε όλες τις οθόνες όσο τρέχει η καταγραφή */
+function pfBadge(){
+  if(typeof document.createElement!=='function') return;
+  var b=document.getElementById('pf-badge');
+  if(!b){ b=document.createElement('button'); b.id='pf-badge'; b.type='button';
+    b.setAttribute('style','position:fixed;left:50%;transform:translateX(-50%);bottom:calc(72px + env(safe-area-inset-bottom,0px));z-index:95;border:none;border-radius:22px;padding:8px 14px;font:700 13.5px/1.2 inherit;font-family:inherit;box-shadow:0 4px 16px rgba(0,0,0,.18);max-width:92vw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer;display:none');
+    b.onclick=function(){ go('perf'); };
+    document.body.appendChild(b); }
+  var T=pfTrk(), txt='', bg='', fg='';
+  if(_pfWatch!==null && T.cur){
+    var c=pfClient(T.cur.cid), n=c?c.name:'';
+    if(T.cur.outSince){ txt='🚗 Έφυγες '+pfHM(T.cur.outSince)+' · '+n; bg='#FCEFD2'; fg='#5C3B08'; }
+    else { txt='📍 '+n+' · άφιξη '+pfHM(T.cur.arriveTs); bg='#1F5C3A'; fg='#fff'; }
+  } else if(_pfWatch!==null && T.pend){
+    var pc=pfClient(T.pend.cid); txt='⏳ Φτάνεις: '+(pc?pc.name:'')+' …'; bg='#EFEBE0'; fg='#24302A';
+  }
+  b.textContent=txt; b.style.background=bg; b.style.color=fg; b.style.display=txt?'block':'none';
+  b.setAttribute('aria-label',txt?txt+' — άνοιγμα Απόδοσης κήπων':'');
+}
+function pfUpsertSess(cur,closed,leaveTs){
+  var L=pfSess(), s=L.find(function(x){ return x.sid===cur.sid; });
+  if(!s){ s={sid:cur.sid,cid:cur.cid,day:pfDay(cur.arriveTs),vid:null}; L.push(s); }
+  s.arriveTs=cur.arriveTs; s.travelMin=cur.travelMin; s.people=cur.people; s.errandMin=Math.round(cur.errandMin||0);
+  if(closed){ s.leaveTs=leaveTs; s.closed=true; }
+  if(!s.vid){ var v=pfFindOkVisit(s.cid,s.day); if(v) s.vid=v.id; }
+  pfSaveSess(L);
+  if(closed && s.vid) pfWriteVisit(s);
+}
+function pfClose(T,leaveTs){
+  var cur=T.cur; if(!cur) return;
+  pfUpsertSess(cur,true,Math.round(Math.max(leaveTs||cur.lastSeen,cur.arriveTs)));
+  T.lastLeave=leaveTs||cur.lastSeen; T.cur=null; pfLS('kp_pf_trk',T);
+}
+function pfFindOkVisit(cid,day){
+  var L=(visits||[]).filter(function(v){ return String(v.clientId)===String(cid) && v.date===day && !v.arriveTs; });
+  return L.length?L[L.length-1]:null;
+}
+function pfWriteVisit(s){
+  var v=(visits||[]).find(function(x){ return String(x.id)===String(s.vid); }); if(!v) return;
+  if(v.src==='man') return; /* χειροκίνητη ώρα: δεν την αλλάζει το GPS */
+  v.arriveTs=s.arriveTs; v.leaveTs=s.leaveTs; v.errandMin=s.errandMin||0; v.travelMin=(s.travelMin==null?'':s.travelMin);
+  v.people=s.people||pfPeople(); v.workMin=Math.max(0,Math.round((s.leaveTs-s.arriveTs)/60000-(s.errandMin||0))); v.src=v.src||'gps';
+  try{ google.script.run.saveVisit(pfEm(),v); }catch(e){}
+  s.written=true; var L=pfSess(); var t=L.find(function(x){return x.sid===s.sid;}); if(t){ t.written=true; t.vid=s.vid; pfSaveSess(L); }
+}
+/* Όταν πατιέται «ΟΚ» για έναν πελάτη: δένεται με την καταγραφή της ημέρας */
+function pfAfterOk(cid){
+  /* «Επίσκεψη/ΟΚ» στον κήπο που είσαι τώρα = αναχώρηση εκείνη τη στιγμή */
+  var T=pfTrk();
+  if(T.cur && String(T.cur.cid)===String(cid)){
+    var lt=T.cur.outSince||Date.now(); pfClose(T,lt);
+    pfNotify('✓ Αναχώρηση '+pfHM(lt)+' — '+((pfClient(cid)||{}).name||''));
+  }
+  setTimeout(function(){
+    var v=pfFindOkVisit(cid,TODAY); if(!v) return;
+    var L=pfSess(), s=null;
+    for(var i=L.length-1;i>=0;i--){ if(String(L[i].cid)===String(cid) && L[i].day===TODAY && !L[i].vid){ s=L[i]; break; } }
+    if(!s) return;
+    s.vid=v.id; pfSaveSess(L);
+    if(s.closed) setTimeout(function(){ pfWriteVisit(s); },2500);
+  },300);
+}
+function pfStart(){
+  if(_pfWatch!==null || !pfOn() || !navigator.geolocation) return;
+  if(!(document.body.classList.contains('mob-mode') || 'ontouchstart' in window)) return;
+  try{ _pfWatch=navigator.geolocation.watchPosition(pfOnFix,function(){},{enableHighAccuracy:true,maximumAge:10000,timeout:30000}); }catch(e){}
+  pfBadge();
+}
+function pfStop(){ if(_pfWatch!==null){ try{ navigator.geolocation.clearWatch(_pfWatch); }catch(e){} _pfWatch=null; } pfBadge(); }
+function pfToggle(){ localStorage.setItem('kp_pf_on',pfOn()?'0':'1'); if(pfOn()) pfStart(); else pfStop(); renderPerf(); }
+(function pfBoot(){
+  var tries=0, t=setInterval(function(){
+    tries++;
+    if(typeof clients!=='undefined' && clients && clients.length){ clearInterval(t); pfGeocodeAll(); pfStart(); }
+    else if(tries>120) clearInterval(t);
+  },1000);
+  document.addEventListener('visibilitychange',function(){ if(!document.hidden) pfStart(); });
+})();
+(function pfHookOk(){
+  var t=setInterval(function(){
+    if(typeof quickVisit!=='function' || typeof newVisitToday!=='function') return;
+    clearInterval(t);
+    var q=quickVisit, n=newVisitToday;
+    quickVisit=function(el){ var r=q.apply(this,arguments); try{ pfAfterOk(el.getAttribute('data-cid')); }catch(e){} return r; };
+    newVisitToday=function(cid){ var r=n.apply(this,arguments); try{ pfAfterOk(cid); }catch(e){} return r; };
+  },500);
+})();
+
+/* --- Υπολογισμός --- */
+function pfRevPerVisit(c){ var vpm=numOr(c.defVisits,2)||2; return numOr(c.defPrice,80)/vpm; }
+function pfVisitMin(v){
+  var w=parseFloat(v.workMin); if(isNaN(w)||w<=0) return null;
+  var tr=parseFloat(v.travelMin); if(isNaN(tr)) tr=0;
+  return {work:w, travel:tr, people:parseInt(v.people,10)||pfPeople(), errand:parseFloat(v.errandMin)||0};
+}
+function pfPre(){ return _pfMode==='a'?'':(_pfMode==='y'?String(_pfY):_pfY+'-'+('0'+(_pfM+1)).slice(-2)); }
+function pfStats(c,y,m){
+  var pre=pfPre();
+  var vs=(visits||[]).filter(function(v){ return String(v.clientId)===String(c.id) && String(v.date||'').indexOf(pre)===0; });
+  vs.sort(function(a,b){ return String(a.date).localeCompare(String(b.date)); });
+  var rev=pfRevPerVisit(c), timed=0, manH=0, work=0, travel=0, errand=0;
+  vs.forEach(function(v){ var t=pfVisitMin(v); if(!t) return; timed++; manH+=(t.work+t.travel)/60*t.people; work+=t.work; travel+=t.travel; errand+=t.errand; });
+  var eph=manH>0?(rev*timed)/manH:null;
+  return {c:c,visits:vs,timed:timed,rev:rev,manH:manH,eph:eph,avgWork:timed?work/timed:0,avgTravel:timed?travel/timed:0,errand:errand,travelShare:(work+travel)?travel/(work+travel):0};
+}
+function pfLevel(eph){ var t=pfTarget(); if(eph==null) return 'na'; return eph>=t?'ok':(eph>=t*0.8?'mid':'low'); }
+var PF_COL={ok:['#E3F1E8','#1F5C3A','Πάνω από στόχο'],mid:['#FCEFD2','#7A4E0E','Κοντά στον στόχο'],low:['#FBE4E1','#9B2C22','Κάτω από στόχο'],na:['#F1EEE6','#5E5A50','Χωρίς χρόνο ακόμα']};
+function pfAdvice(s){
+  var t=pfTarget(), lv=pfLevel(s.eph); if(lv==='ok'||lv==='na') return '';
+  if(s.travelShare>0.25) return 'Ο δρόμος είναι '+Math.round(s.travelShare*100)+'% του χρόνου — βάλ\' τον την ίδια μέρα με κοντινούς πελάτες.';
+  var perVisitManH=s.manH/s.timed, need=t*perVisitManH*(numOr(s.c.defVisits,2)||2), now=numOr(s.c.defPrice,80);
+  return 'Για τα '+t+' €/ώρα θέλει περίπου '+Math.ceil(need/5)*5+' €/μήνα (τώρα '+now+' €) — ή λιγότερο χρόνο ανά επίσκεψη.';
+}
+
+/* --- Οθόνη --- */
+var PF_MN=['Ιανουάριος','Φεβρουάριος','Μάρτιος','Απρίλιος','Μάιος','Ιούνιος','Ιούλιος','Αύγουστος','Σεπτέμβριος','Οκτώβριος','Νοέμβριος','Δεκέμβριος'];
+function pfMonth(d){ if(_pfMode==='y') _pfY+=d; else { _pfM+=d; if(_pfM<0){_pfM=11;_pfY--;} if(_pfM>11){_pfM=0;_pfY++;} } renderPerf(); }
+function pfSetMode(m){ _pfMode=m; renderPerf(); }
+function pfSetTarget(v){ var n=parseFloat(String(v).replace(',','.')); if(!isNaN(n)&&n>0){ localStorage.setItem('kp_pf_target',String(n)); renderPerf(); } }
+function pfSetPeopleDef(n){ localStorage.setItem('kp_pf_people',String(n)); renderPerf(); }
+function pfToggleRow(cid){ _pfOpen[cid]=!_pfOpen[cid]; renderPerf(); }
+function renderPerf(){
+  var root=document.getElementById('perf-root'); if(!root) return;
+  var stats=pfActive().map(function(c){ return pfStats(c,_pfY,_pfM); });
+  var withT=stats.filter(function(s){ return s.eph!=null; }).sort(function(a,b){ return b.eph-a.eph; });
+  var noT=stats.filter(function(s){ return s.eph==null; }).sort(function(a,b){ return String(a.c.name).localeCompare(String(b.c.name),'el'); });
+  var totRev=0,totH=0,totErr=0; withT.forEach(function(s){ totRev+=s.rev*s.timed; totH+=s.manH; totErr+=s.errand; });
+  var avg=totH?totRev/totH:null, t=pfTarget(), T=pfTrk();
+  var noPos=pfActive().filter(function(c){ return !pfPos(c); }).length;
+  var card='background:var(--paper,#fff);border:1px solid #E5E0D3;border-radius:14px;padding:12px 14px;margin-bottom:10px';
+  var h='<div class="td-wrap" style="max-width:760px;margin:0 auto">';
+  h+='<div style="display:flex;gap:6px;margin:4px 0 10px" role="group" aria-label="Περίοδος">'+[['m','Μήνας'],['y','Έτος'],['a','Συνολικά']].map(function(x){ var on=_pfMode===x[0];
+    return '<button class="btn pfb" aria-pressed="'+on+'" onclick="pfSetMode(\''+x[0]+'\')" style="flex:1;'+(on?'background:#1F5C3A;color:#fff':'')+'">'+x[1]+'</button>'; }).join('')+'</div>';
+  if(_pfMode!=='a') h+='<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 0 12px">'
+    +'<button class="btn pfb" onclick="pfMonth(-1)" aria-label="Προηγούμενο" style="min-width:44px">‹</button>'
+    +'<b style="font-size:17px">'+(_pfMode==='y'?'Έτος '+_pfY:PF_MN[_pfM]+' '+_pfY)+'</b>'
+    +'<button class="btn pfb" onclick="pfMonth(1)" aria-label="Επόμενο" style="min-width:44px">›</button></div>';
+  /* κατάσταση καταγραφής */
+  var st;
+  if(!pfOn()) st='<b>Αυτόματη καταγραφή: κλειστή</b>';
+  else if(_pfWatch===null) st='<b>Αυτόματη καταγραφή: ενεργή</b><div style="font-size:12.5px;color:#5E5A50">Ξεκινά στο κινητό / στην οθόνη του αυτοκινήτου</div>';
+  else st='<b>📍 Αυτόματη καταγραφή: ενεργή</b><div style="font-size:12.5px;color:#5E5A50">'+(_pfLastFix?'Τελευταίο σήμα '+pfHM(_pfLastFix):'Περιμένει σήμα GPS…')+'</div>';
+  st+='<div style="font-size:12.5px;color:#5E5A50">'+(pfPlanned(TODAY)?'Σήμερα ελέγχει μόνο τους κήπους του πλάνου.':'Το πλάνο σήμερα είναι άδειο — ελέγχει όλους τους κήπους.')+'</div>';
+  if(T.cur){ var cc=pfClient(T.cur.cid); st+='<div style="font-size:13.5px;margin-top:4px;color:#1F5C3A;font-weight:700">Τώρα: '+pfEsc(cc?cc.name:'')+' από '+pfHM(T.cur.arriveTs)+(T.cur.outSince?' (έξω από '+pfHM(T.cur.outSince)+')':'')+'</div>'; }
+  h+='<div style="'+card+';display:flex;justify-content:space-between;align-items:center;gap:10px"><div>'+st+'</div>'
+    +'<button class="btn pfb" onclick="pfToggle()">'+(pfOn()?'Παύση':'Άνοιγμα')+'</button></div>';
+  /* σύνοψη */
+  var lv=pfLevel(avg), col=PF_COL[lv];
+  h+='<div style="'+card+'"><div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center">'
+    +'<div><div style="font-size:12px;color:#5E5A50">Μέσος όρος</div><div style="font-size:22px;font-weight:800;color:'+col[1]+'">'+(avg==null?'—':avg.toFixed(1)+' €')+'</div><div style="font-size:11.5px;color:#5E5A50">ανά εργατοώρα</div></div>'
+    +'<div><div style="font-size:12px;color:#5E5A50">Εργατοώρες</div><div style="font-size:22px;font-weight:800">'+totH.toFixed(1)+'</div><div style="font-size:11.5px;color:#5E5A50">με χρόνο</div></div>'
+    +'<div><div style="font-size:12px;color:#5E5A50">Έκτακτες έξοδοι</div><div style="font-size:22px;font-weight:800">'+pfDur(totErr)+'</div><div style="font-size:11.5px;color:#5E5A50">δεν χρεώνονται</div></div>'
+    +'</div>';
+  if(withT.length) h+='<div style="font-size:13px;margin-top:10px;color:#3D3A33">Καλύτερος: <b>'+pfEsc(withT[0].c.name)+'</b> ('+withT[0].eph.toFixed(1)+' €) · Χειρότερος: <b>'+pfEsc(withT[withT.length-1].c.name)+'</b> ('+withT[withT.length-1].eph.toFixed(1)+' €)</div>';
+  h+='<div style="display:flex;gap:14px;flex-wrap:wrap;align-items:center;margin-top:10px;font-size:13px">'
+    +'<label for="pf-target">Στόχος €/ώρα</label><input id="pf-target" type="number" inputmode="decimal" value="'+t+'" style="width:70px;padding:6px;border:1px solid #C9C2B0;border-radius:8px" onchange="pfSetTarget(this.value)">'
+    +'<span>Άτομα συνήθως:</span>'+[1,2,3].map(function(n){ return '<button class="btn pfb" onclick="pfSetPeopleDef('+n+')" aria-pressed="'+(pfPeople()===n)+'" style="min-width:40px;'+(pfPeople()===n?'background:#1F5C3A;color:#fff':'')+'">'+n+'</button>'; }).join('')
+    +'</div></div>';
+  /* καταγραφές χωρίς ΟΚ */
+  var orphan=pfSess().filter(function(s){ return s.closed && !s.vid && !s.dismissed && s.day.indexOf(pfPre())===0; });
+  if(orphan.length){
+    h+='<div style="'+card+';border-color:#E2B866"><b>Καταγραφές χωρίς «ΟΚ»</b><div style="font-size:12.5px;color:#5E5A50;margin-bottom:6px">Το GPS σε βρήκε σε κήπο χωρίς να σημειωθεί επίσκεψη.</div>';
+    orphan.forEach(function(s){ var c=pfClient(s.cid);
+      h+='<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 0;border-top:1px solid #EEE9DC"><span>'+pfEsc(c?c.name:'?')+' · '+s.day.split('-').reverse().slice(0,2).join('/')+' · '+pfHM(s.arriveTs)+'–'+pfHM(s.leaveTs)+'</span>'
+        +'<span style="display:flex;gap:6px"><button class="btn pfb" onclick="pfAdopt(\''+s.sid+'\')">Ήταν επίσκεψη</button><button class="btn pfb" onclick="pfDismiss(\''+s.sid+'\')" aria-label="Αγνόησε">✕</button></span></div>'; });
+    h+='</div>';
+  }
+  if(noPos) h+='<div style="font-size:12.5px;color:#7A4E0E;margin:0 2px 10px">⚠ '+noPos+' κήποι δεν έχουν θέση στον χάρτη — όταν είσαι εκεί, άνοιξέ τον και πάτα «📍 Ο κήπος είναι εδώ».</div>';
+  /* λίστα */
+  function row(s){
+    var lv=pfLevel(s.eph), col=PF_COL[lv], open=!!_pfOpen[s.c.id];
+    var r='<div style="'+card+';padding:0;overflow:hidden;border-left:6px solid '+col[1]+'">'
+      +'<button onclick="pfToggleRow(\''+s.c.id+'\')" aria-expanded="'+open+'" style="all:unset;box-sizing:border-box;display:flex;width:100%;justify-content:space-between;align-items:center;gap:10px;padding:12px 14px;cursor:pointer">'
+      +'<span><span style="display:block;font-weight:700;font-size:15px">'+pfEsc(s.c.name)+'</span><span style="display:block;font-size:12.5px;color:#5E5A50">'
+      +(s.timed?s.timed+' επισκ. · '+pfDur(s.avgWork)+' στον κήπο'+(s.avgTravel?' + '+pfDur(s.avgTravel)+' δρόμος':'')+' · '+Math.round(s.rev)+' €/επίσκ.':(s.visits.length?s.visits.length+' επισκ. χωρίς χρόνο':'Καμία επίσκεψη σε αυτή την περίοδο'))
+      +'</span></span><span style="text-align:right;white-space:nowrap"><span style="display:block;font-size:20px;font-weight:800;color:'+col[1]+'">'+(s.eph==null?'—':s.eph.toFixed(1)+' €')+'</span>'
+      +'<span style="display:inline-block;font-size:11px;font-weight:700;padding:2px 8px;border-radius:20px;background:'+col[0]+';color:'+col[1]+'">'+col[2]+'</span></span></button>';
+    if(open){
+      r+='<div style="padding:0 14px 12px;border-top:1px solid #EEE9DC">';
+      var adv=pfAdvice(s); if(adv) r+='<div style="font-size:13px;background:#FCEFD2;color:#5C3B08;border-radius:10px;padding:8px 10px;margin-top:10px">💡 '+adv+'</div>';
+      if(!s.visits.length) r+='<div style="font-size:13px;color:#5E5A50;padding-top:10px">Δεν υπάρχουν επισκέψεις.</div>';
+      s.visits.slice().reverse().slice(0,_pfMode==='m'?99:15).forEach(function(v){ var tm=pfVisitMin(v);
+        r+='<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid #F2EEE4;font-size:13.5px">'
+          +'<span><b>'+String(v.date).split('-').reverse().slice(0,_pfMode==='m'?2:3).join('/')+'</b> · '+(tm?(v.arriveTs?pfHM(v.arriveTs)+'–'+pfHM(v.leaveTs)+' · ':'')+pfDur(tm.work)+' · '+tm.people+' άτ.'+(tm.travel?' · δρόμος '+pfDur(tm.travel):'')+(tm.errand?' · έξοδος '+pfDur(tm.errand):''):'<span style="color:#7A4E0E">χωρίς χρόνο</span>')+'</span>'
+          +'<button class="btn pfb" onclick="pfEdit(\''+v.id+'\')">Διόρθωση</button></div>'; });
+      r+='<div style="margin-top:10px"><button class="btn pfb" onclick="pfSetHere(\''+s.c.id+'\')">📍 Ο κήπος είναι εδώ</button>'+(pfPos(s.c)?'':' <span style="font-size:12px;color:#7A4E0E">χωρίς θέση</span>')+'</div></div>';
+    }
+    return r+'</div>';
+  }
+  withT.forEach(function(s){ h+=row(s); });
+  if(noT.length){ h+='<div class="td-sec" style="margin:14px 2px 8px">ΧΩΡΙΣ ΧΡΟΝΟ ΣΕ ΑΥΤΗ ΤΗΝ ΠΕΡΙΟΔΟ</div>'; noT.forEach(function(s){ h+=row(s); }); }
+  h+='<div style="font-size:12px;color:#5E5A50;margin:12px 2px 30px">€ ανά εργατοώρα = (μηνιαία τιμή ÷ επισκέψεις τον μήνα) ÷ (ώρες στον κήπο + δρόμος) × άτομα. Οι έκτακτες έξοδοι δεν μετράνε.</div></div>';
+  root.innerHTML=h;
+}
+function pfAdopt(sid){
+  var L=pfSess(), s=L.find(function(x){ return x.sid===sid; }); if(!s) return;
+  var c=pfClient(s.cid); if(!c) return;
+  var v={id:Date.now().toString(),clientId:s.cid,clientName:c.name,date:s.day};
+  visits.push(v); s.vid=v.id; pfSaveSess(L); pfWriteVisit(s);
+  toast('Επίσκεψη -- '+c.name); renderPerf();
+}
+function pfDismiss(sid){ var L=pfSess(), s=L.find(function(x){ return x.sid===sid; }); if(s){ s.dismissed=true; pfSaveSess(L); } renderPerf(); }
+
+/* --- Διόρθωση ώρας --- */
+function pfEdit(vid){
+  var v=(visits||[]).find(function(x){ return String(x.id)===String(vid); }); if(!v) return;
+  var c=pfClient(v.clientId), ppl=parseInt(v.people,10)||pfPeople();
+  var a=v.arriveTs?pfHM(v.arriveTs):'', l=v.leaveTs?pfHM(v.leaveTs):'';
+  var ov=document.createElement('div'); ov.id='pf-ed';
+  ov.setAttribute('style','position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.4);display:flex;align-items:flex-end;justify-content:center');
+  var inp='width:100%;box-sizing:border-box;padding:10px;border:1px solid #C9C2B0;border-radius:10px;font-size:16px';
+  ov.innerHTML='<div role="dialog" aria-modal="true" aria-labelledby="pf-ed-t" style="background:#fff;width:100%;max-width:460px;border-radius:18px 18px 0 0;padding:16px 16px calc(16px + env(safe-area-inset-bottom))">'
+    +'<b id="pf-ed-t" style="font-size:16px">'+pfEsc(c?c.name:'')+' · '+String(v.date).split('-').reverse().join('/')+'</b>'
+    +'<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px">'
+    +'<label style="font-size:13px">Άφιξη<input id="pf-a" type="time" value="'+a+'" style="'+inp+'"></label>'
+    +'<label style="font-size:13px">Αναχώρηση<input id="pf-l" type="time" value="'+l+'" style="'+inp+'"></label>'
+    +'<label style="font-size:13px">Δρόμος (λεπτά)<input id="pf-tr" type="number" inputmode="numeric" value="'+(v.travelMin===''||v.travelMin==null?'':v.travelMin)+'" style="'+inp+'"></label>'
+    +'<label style="font-size:13px">Έκτακτη έξοδος (λεπτά)<input id="pf-er" type="number" inputmode="numeric" value="'+(parseFloat(v.errandMin)||0)+'" style="'+inp+'"></label>'
+    +'</div><div style="font-size:13px;margin-top:12px">Άτομα</div><div style="display:flex;gap:8px;margin-top:4px" id="pf-pp">'
+    +[1,2,3].map(function(n){ return '<button class="btn pfb" data-n="'+n+'" aria-pressed="'+(n===ppl)+'" onclick="pfPick(this)" style="flex:1;'+(n===ppl?'background:#1F5C3A;color:#fff':'')+'">'+n+'</button>'; }).join('')
+    +'</div><div style="display:flex;gap:10px;margin-top:16px"><button class="btn pfb" style="flex:1" onclick="document.getElementById(\'pf-ed\').remove()">Άκυρο</button>'
+    +'<button class="btn pfb" style="flex:1;background:#1F5C3A;color:#fff" onclick="pfEditSave(\''+v.id+'\')">Αποθήκευση</button></div></div>';
+  ov.addEventListener('click',function(e){ if(e.target===ov) ov.remove(); });
+  document.body.appendChild(ov);
+}
+function pfPick(b){ document.querySelectorAll('#pf-pp button').forEach(function(x){ var on=x===b; x.setAttribute('aria-pressed',on); x.style.background=on?'#1F5C3A':''; x.style.color=on?'#fff':''; }); }
+function pfEditSave(vid){
+  var v=(visits||[]).find(function(x){ return String(x.id)===String(vid); }); if(!v) return;
+  var a=document.getElementById('pf-a').value, l=document.getElementById('pf-l').value;
+  if(!a||!l){ toast('Βάλε ώρα άφιξης και αναχώρησης'); return; }
+  function ts(hm){ var p=String(v.date).split('-'), q=hm.split(':'); return new Date(+p[0],+p[1]-1,+p[2],+q[0],+q[1]).getTime(); }
+  var A=ts(a), Lv=ts(l); if(Lv<=A){ toast('Η αναχώρηση πρέπει να είναι μετά την άφιξη'); return; }
+  var er=parseFloat(document.getElementById('pf-er').value)||0, tr=document.getElementById('pf-tr').value;
+  var pb=document.querySelector('#pf-pp button[aria-pressed="true"]');
+  v.arriveTs=A; v.leaveTs=Lv; v.errandMin=er; v.travelMin=(tr===''?'':Math.max(0,parseFloat(tr)||0));
+  v.people=pb?parseInt(pb.getAttribute('data-n'),10):pfPeople();
+  v.workMin=Math.max(0,Math.round((Lv-A)/60000-er)); v.src='man';
+  try{ google.script.run.saveVisit(pfEm(),v); }catch(e){}
+  document.getElementById('pf-ed').remove(); toast('Αποθηκεύτηκε'); renderPerf();
+}
 /* ===== NAV ===== */
-var PAGE_TITLES={viva:'Viva',rem:'Υπενθυμίσεις',mydata:'myDATA',today:'Σήμερα',owed:'Οφειλές',more:'Περισσότερα',clients:'Συντηρήσεις',ekta:'Κατασκευές/Καθαρισμοί',pelat:'Πελατολόγιο',fin:'Οικονομικά',docs:'Τιμολόγια',quote:'Προσφορά',reports:'Αναφορές',supply:'Αναλώσιμα',map:'Χάρτης',plants:'Φυτά',design:'Σχέδιο Κήπου',appts:'Δουλειές',archive:'Αρχείο',detail:'Πελάτης',edet:'Έκτακτη'};
+var PAGE_TITLES={perf:'Απόδοση κήπων',viva:'Viva',rem:'Υπενθυμίσεις',mydata:'myDATA',today:'Σήμερα',owed:'Οφειλές',more:'Περισσότερα',clients:'Συντηρήσεις',ekta:'Κατασκευές/Καθαρισμοί',pelat:'Πελατολόγιο',fin:'Οικονομικά',docs:'Τιμολόγια',quote:'Προσφορά',reports:'Αναφορές',supply:'Αναλώσιμα',map:'Χάρτης',plants:'Φυτά',design:'Σχέδιο Κήπου',appts:'Δουλειές',archive:'Αρχείο',detail:'Πελάτης',edet:'Έκτακτη'};
 
 function go(page){
   if(page==='mk'){ mkOpen(''); return; }
@@ -4755,6 +5106,7 @@ function go(page){
   if(page==='mydata') renderMydata();
   if(page==='viva') renderViva();
   if(page==='rem') renderRem();
+  if(page==='perf') renderPerf();
   if(page==='analysis'){ go('fin'); setFinView('an'); return; }
   if(page==='docs')renderDocs('');
   if(page==='quote')renderQuotePage();
@@ -4793,6 +5145,7 @@ function renderActivePage(){
   else if(page==='schedule')renderSchedule();
   else if(page==='appts')   renderApptsPage();
   else if(page==='archive') renderArchive();
+  else if(page==='perf')    renderPerf();
   else renderClients();
 }
 
