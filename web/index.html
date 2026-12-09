@@ -5020,6 +5020,14 @@ function pfByPeopleHtml(stats){
 }
 function pfLevel(eph){ var t=pfTarget(); if(eph==null) return 'na'; return eph>=t?'ok':(eph>=t*0.8?'mid':'low'); }
 var PF_COL={ok:['#E3F1E8','#1F5C3A','Πάνω από στόχο'],mid:['#FCEFD2','#7A4E0E','Κοντά στον στόχο'],low:['#FBE4E1','#9B2C22','Κάτω από στόχο'],na:['#F1EEE6','#5E5A50','Χωρίς χρόνο ακόμα']};
+function pfMoney(n){ n=Math.round(n*10)/10; return (n%1?n.toFixed(1):String(n))+' €'; }
+/* πόσο πάνω/κάτω από τον στόχο €/ώρα */
+function pfVsTarget(eph){
+  if(eph==null) return 'Χωρίς χρόνο ακόμα';
+  var d=eph-pfTarget();
+  if(Math.abs(d)<0.05) return 'Ακριβώς στον στόχο';
+  return (d>0?'+':'−')+Math.abs(d).toFixed(1)+' €/ώρα '+(d>0?'πάνω από':'κάτω από')+' στόχο';
+}
 function pfAdvice(s){
   var t=pfTarget(), lv=pfLevel(s.eph); if(lv==='ok'||lv==='na') return '';
   if(s.travelShare>0.25) return 'Ο δρόμος είναι '+Math.round(s.travelShare*100)+'% του χρόνου — βάλ\' τον την ίδια μέρα με κοντινούς πελάτες.';
@@ -5098,9 +5106,9 @@ function renderPerf(){
     var r='<div style="'+card+';padding:0;overflow:hidden;border-left:6px solid '+col[1]+'">'
       +'<button onclick="pfToggleRow(\''+s.c.id+'\')" aria-expanded="'+open+'" style="all:unset;box-sizing:border-box;display:flex;width:100%;justify-content:space-between;align-items:center;gap:10px;padding:12px 14px;cursor:pointer">'
       +'<span><span style="display:block;font-weight:700;font-size:15px">'+pfEsc(s.c.name)+'</span><span style="display:block;font-size:12.5px;color:#5E5A50">'
-      +(s.timed?s.timed+' επισκ. · '+pfDur(s.avgWork)+' στον κήπο'+(s.avgTravel?' + '+pfDur(s.avgTravel)+' δρόμος':'')+' · '+Math.round(s.rev)+' €/επίσκ.':(s.visits.length?s.visits.length+' επισκ. χωρίς χρόνο':'Καμία επίσκεψη σε αυτή την περίοδο'))
-      +'</span></span><span style="text-align:right;white-space:nowrap"><span style="display:block;font-size:20px;font-weight:800;color:'+col[1]+'">'+(s.eph==null?'—':s.eph.toFixed(1)+' €')+'</span>'
-      +'<span style="display:inline-block;font-size:11px;font-weight:700;padding:2px 8px;border-radius:20px;background:'+col[0]+';color:'+col[1]+'">'+col[2]+'</span></span></button>';
+      +(s.timed?s.timed+' επισκ. · '+pfDur(s.avgWork)+' στον κήπο'+(s.avgTravel?' + '+pfDur(s.avgTravel)+' δρόμος':'')+' · <b>'+s.eph.toFixed(1)+' €/ώρα</b>':(s.visits.length?s.visits.length+' επισκ. χωρίς χρόνο':'Καμία επίσκεψη σε αυτή την περίοδο'))
+      +'</span></span><span style="text-align:right;white-space:nowrap"><span style="display:block;font-size:20px;font-weight:800;color:#1F5C3A">'+pfMoney(s.rev)+' <span style="font-size:12px;font-weight:700">/επίσκ.</span></span>'
+      +'<span style="display:inline-block;font-size:11.5px;font-weight:700;padding:2px 8px;border-radius:20px;background:'+col[0]+';color:'+col[1]+'">'+pfVsTarget(s.eph)+'</span></span></button>';
     if(open){
       r+='<div style="padding:0 14px 12px;border-top:1px solid #EEE9DC">';
       var adv=pfAdvice(s); if(adv) r+='<div style="font-size:13px;background:#FCEFD2;color:#5C3B08;border-radius:10px;padding:8px 10px;margin-top:10px">💡 '+adv+'</div>';
