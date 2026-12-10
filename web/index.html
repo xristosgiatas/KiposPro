@@ -4729,7 +4729,7 @@ function floraRefresh(name){ var b=document.getElementById('f3d-box'); if(!b||b.
 
 
 /* ===== ΑΠΟΔΟΣΗ ΚΗΠΩΝ + ΑΥΤΟΜΑΤΗ ΚΑΤΑΓΡΑΦΗ ΩΡΑΣ (GPS) ===== */
-var PF_R_IN=80, PF_R_OUT=120, PF_CONFIRM_MS=30000, PF_CLOSE_MS=3*3600000, PF_TRAVEL_MAX=120;
+var PF_R_IN=150, PF_R_OUT=220, _pfPos=null, _pfNear=null, PF_CONFIRM_MS=30000, PF_CLOSE_MS=3*3600000, PF_TRAVEL_MAX=120;
 var _pfMode='m', _pfM=new Date().getMonth(), _pfY=new Date().getFullYear(), _pfOpen={}, _pfWatch=null, _pfLastFix=0, _pfGeoBusy=false;
 function pfLS(k,v){ try{ if(v===undefined){ var r=localStorage.getItem(k); return r?JSON.parse(r):null; } localStorage.setItem(k,JSON.stringify(v)); }catch(e){ return null; } }
 function pfTarget(){ var t=parseFloat(localStorage.getItem('kp_pf_target')); return isNaN(t)?25:t; }
@@ -4838,11 +4838,14 @@ function pfSaveSess(list){ pfLS('kp_pf_sess',list.slice(-300)); }
 function pfOnFix(p){
   var ts=p.timestamp||Date.now(), pos={lat:p.coords.latitude,lon:p.coords.longitude}, spd=p.coords.speed;
   if(p.coords.accuracy && p.coords.accuracy>150) return;
-  _pfLastFix=ts;
+  _pfLastFix=ts; _pfPos={lat:pos.lat,lon:pos.lon,ts:ts};
   var T=pfTrk(), plan0=pfPlanned(pfDay(ts));
+  /* πού στάθηκες τελευταία: αν μείνεις στο ίδιο σημείο (<100 μ.), κρατάμε από πότε */
+  if(!T.stay || pfDist(pos,T.stay)>100) T.stay={lat:pos.lat,lon:pos.lon,since:ts,last:ts}; else T.stay.last=ts;
+  pfLS('kp_pf_trk',T);
   if(T.cur && !plan0[String(T.cur.cid)]){ var L0=pfSess(); L0.forEach(function(x){ if(x.sid===T.cur.sid) x.dismissed=true; }); pfSaveSess(L0); T.cur=null; pfLS('kp_pf_trk',T); }
   if(T.pend && !plan0[String(T.pend.cid)]){ T.pend=null; pfLS('kp_pf_trk',T); }
-  var near=pfNearest(pos,ts);
+  var near=pfNearest(pos,ts); _pfNear=near;
   if(T.cur && pfDay(T.cur.lastSeen)!==pfDay(ts)){ pfClose(T,T.cur.outSince||T.cur.lastSeen); T=pfTrk(); }
   if(T.cur){
     var cp=pfPos(pfClient(T.cur.cid)||{});
@@ -4900,6 +4903,8 @@ function pfBadge(){
     else { txt='📍 '+n+' · άφιξη '+pfHM(T.cur.arriveTs)+' · 👥 '+(T.cur.people||pfPeople())+((T.cur.emp||0)?'+'+T.cur.emp:''); bg='#1F5C3A'; fg='#fff'; }
   } else if(_pfWatch!==null && T.pend){
     var pc=pfClient(T.pend.cid); txt='⏳ Φτάνεις: '+(pc?pc.name:'')+' …'; bg='#EFEBE0'; fg='#24302A';
+  } else if(_pfWatch!==null && _pfNear && _pfNear.d<=800 && _pfPos && Date.now()-_pfPos.ts<120000){
+    txt='🧭 Πλησιάζεις: '+_pfNear.c.name+' · '+Math.round(_pfNear.d/10)*10+' μ.'; bg='#EFEBE0'; fg='#24302A';
   }
   b.textContent=txt; b.style.background=bg; b.style.color=fg; b.style.display=txt?'block':'none';
   b.setAttribute('aria-label',txt?txt+' — άνοιγμα Απόδοσης κήπων':'');
@@ -4933,10 +4938,22 @@ function pfWriteVisit(s){
 /* Όταν πατιέται «ΟΚ» για έναν πελάτη: δένεται με την καταγραφή της ημέρας */
 function pfAfterOk(cid){
   /* «Επίσκεψη/ΟΚ» στον κήπο που είσαι τώρα = αναχώρηση εκείνη τη στιγμή */
-  var T=pfTrk();
+  var T=pfTrk(), now=Date.now(), c=pfClient(cid)||{}, cp=pfPos(c);
+  var here=(_pfPos && now-_pfPos.ts<10*60000) ? _pfPos : null;
+  var plausible=here && (!cp || pfDist(here,cp)<1500);   /* είσαι όντως κοντά σε αυτόν τον κήπο */
   if(T.cur && String(T.cur.cid)===String(cid)){
-    var lt=T.cur.outSince||Date.now(); pfClose(T,lt);
-    pfNotify('✓ Αναχώρηση '+pfHM(lt)+' — '+((pfClient(cid)||{}).name||''));
+    var lt=T.cur.outSince||now; pfClose(T,lt);
+    pfNotify('✓ Αναχώρηση '+pfHM(lt)+' — '+(c.name||''));
+  } else if(plausible && T.stay && pfDay(T.stay.since)===pfDay(now) && now-T.stay.last<10*60000 && now-T.stay.since>=5*60000){
+    /* το GPS δεν τον αναγνώρισε (π.χ. λάθος θέση στον χάρτη): ώρα από το πότε σταμάτησες εδώ */
+    var travel=null; if(T.lastLeave && pfDay(T.lastLeave)===pfDay(T.stay.since)){ var tm=(T.stay.since-T.lastLeave)/60000; if(tm>=0&&tm<=PF_TRAVEL_MAX) travel=Math.round(tm); }
+    T.cur={cid:String(cid),arriveTs:T.stay.since,lastSeen:now,outSince:null,errandMin:0,travelMin:travel,people:pfPeople(),emp:pfEmp(),sid:'s'+T.stay.since};
+    pfUpsertSess(T.cur,false); pfClose(T,now);
+    pfNotify('✓ Καταγράφηκε: '+pfHM(T.stay.since)+'–'+pfHM(now)+' — '+(c.name||''));
+  }
+  /* μαθαίνει την ακριβή θέση του κήπου από το σημείο που πάτησες «Επίσκεψη» */
+  if(plausible && T.stay && now-T.stay.since>=5*60000 && now-T.stay.last<10*60000){
+    var man=pfLS('kp_pf_cpos')||{}; man[cid]={lat:T.stay.lat,lon:T.stay.lon,learned:true}; pfLS('kp_pf_cpos',man);
   }
   setTimeout(function(){
     var v=pfFindOkVisit(cid,TODAY); if(!v) return;
@@ -4965,9 +4982,11 @@ function pfToggle(){ localStorage.setItem('kp_pf_on',pfOn()?'0':'1'); if(pfOn())
 })();
 (function pfHookOk(){
   var t=setInterval(function(){
-    if(typeof quickVisit!=='function' || typeof newVisitToday!=='function') return;
+    if(typeof quickVisit!=='function' || typeof newVisitToday!=='function' || typeof schedVisit!=='function') return;
     clearInterval(t);
-    var q=quickVisit, n=newVisitToday;
+    var q=quickVisit, n=newVisitToday, sv=schedVisit;
+    /* «✓ Επίσκεψη» από την οθόνη Σήμερα / το Πλάνο */
+    schedVisit=function(schedId,clientId){ var r=sv.apply(this,arguments); try{ pfAfterOk(clientId); }catch(e){} return r; };
     quickVisit=function(el){ var r=q.apply(this,arguments); try{ pfAfterOk(el.getAttribute('data-cid')); }catch(e){} return r; };
     newVisitToday=function(cid){ var r=n.apply(this,arguments); try{ pfAfterOk(cid); }catch(e){} return r; };
   },500);
@@ -5086,7 +5105,10 @@ function renderPerf(){
   var st;
   if(!pfOn()) st='<b>Αυτόματη καταγραφή: κλειστή</b>';
   else if(_pfWatch===null) st='<b>Αυτόματη καταγραφή: ενεργή</b><div style="font-size:12.5px;color:#5E5A50">Ξεκινά στο κινητό / στην οθόνη του αυτοκινήτου</div>';
-  else st='<b>📍 Αυτόματη καταγραφή: ενεργή</b><div style="font-size:12.5px;color:#5E5A50">'+(_pfLastFix?'Τελευταίο σήμα '+pfHM(_pfLastFix):'Περιμένει σήμα GPS…')+'</div>';
+  else st='<b>📍 Αυτόματη καταγραφή: ενεργή</b><div style="font-size:12.5px;color:#5E5A50">'+(_pfLastFix?'Τελευταίο σήμα '+pfHM(_pfLastFix):'Περιμένει σήμα GPS…')
+    +(_pfNear?' · κοντινότερος κήπος πλάνου: <b>'+pfEsc(_pfNear.c.name)+'</b> σε '+(_pfNear.d>=1000?(_pfNear.d/1000).toFixed(1)+' χλμ.':Math.round(_pfNear.d)+' μ.'):'')+'</div>';
+  var plNoPos=Object.keys(pfPlanned(TODAY)).map(pfClient).filter(function(c){ return c && !pfPos(c); });
+  if(plNoPos.length) st+='<div style="font-size:12.5px;color:#9B2C22;margin-top:2px">⚠ Χωρίς θέση στον χάρτη (δεν θα πιαστούν): '+plNoPos.map(function(c){ return pfEsc(c.name); }).join(', ')+'</div>';
   var nPl=Object.keys(pfPlanned(TODAY)).length;
   st+='<div style="font-size:12.5px;color:#5E5A50">'+(nPl?'Σήμερα ελέγχει μόνο τους '+nPl+' κήπους του πλάνου.':'Το πλάνο σήμερα είναι άδειο — δεν καταγράφει τίποτα.')+'</div>';
   if(T.cur){ var cc=pfClient(T.cur.cid); st+='<div style="font-size:13.5px;margin-top:4px;color:#1F5C3A;font-weight:700">Τώρα: '+pfEsc(cc?cc.name:'')+' από '+pfHM(T.cur.arriveTs)+(T.cur.outSince?' (έξω από '+pfHM(T.cur.outSince)+')':'')+'</div>'; }
