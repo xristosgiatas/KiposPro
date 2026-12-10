@@ -5001,7 +5001,15 @@ function pfVisitMin(v){
   if(isNaN(emp)){ emp=0; if(own>2){ emp=own-2; own=2; } }  /* παλιές εγγραφές: «3 άτομα» = 2 εσείς + 1 υπάλληλος */
   return {work:w, travel:tr, people:own, emp:emp, errand:parseFloat(v.errandMin)||0};
 }
-function pfEst(c){ var m=parseFloat(c&&c.estMin); return m>0?m:null; }
+/* Μέσος χρόνος στον κήπο από όλες τις επισκέψεις που κατέγραψε το GPS (όλες οι εποχές) */
+function pfGpsAvg(c){
+  if(!c) return null; var n=0, sum=0;
+  (visits||[]).forEach(function(v){ if(String(v.clientId)!==String(c.id) || v.src!=='gps') return; var w=parseFloat(v.workMin); if(w>0){ n++; sum+=w; } });
+  return n?{min:sum/n,n:n}:null;
+}
+function pfEstManual(c){ var m=parseFloat(c&&c.estMin); return m>0?m:null; }
+/* Συνήθης χρόνος: ο μέσος όρος του GPS όταν υπάρχει, αλλιώς αυτός που έγραψες εσύ */
+function pfEst(c){ var g=pfGpsAvg(c); return g?g.min:pfEstManual(c); }
 function pfSetEst(cid,val){
   var c=pfClient(cid); if(!c) return; var t=String(val||'').trim(), min=0;
   if(t){ var hm=pfParseHM(t); if(!hm){ toast('Γράψε τον χρόνο σαν 1:30'); return; } var q=hm.split(':'); min=(+q[0])*60+(+q[1]); }
@@ -5145,15 +5153,19 @@ function renderPerf(){
       +'<button onclick="pfToggleRow(\''+s.c.id+'\')" aria-expanded="'+open+'" style="all:unset;box-sizing:border-box;display:flex;width:100%;justify-content:space-between;align-items:center;gap:10px;padding:12px 14px;cursor:pointer">'
       +'<span><span style="display:block;font-weight:700;font-size:15px">'+pfEsc(s.c.name)+'</span>'+(s.c.address?'<span style="display:block;font-size:12.5px;color:#3D3A33">📍 '+pfEsc(s.c.address)+'</span>':'')+'<span style="display:block;font-size:12.5px;color:#5E5A50">'
       +(s.timed?s.timed+' επισκ. · '+pfDur(s.avgWork)+' στον κήπο'+(s.avgTravel?' + '+pfDur(s.avgTravel)+' δρόμος':'')+' · <b>'+s.eph.toFixed(1)+' €/ώρα</b>'+(s.estN?' · '+(s.estN===s.timed?'με εκτίμηση':s.estN+' με εκτίμηση'):'')
-        :s.estOnly?'Εκτίμηση: '+pfDur(s.est)+' ανά επίσκεψη · <b>'+s.eph.toFixed(1)+' €/ώρα</b>'
+        :s.estOnly?(pfGpsAvg(s.c)?'Μ.ό. GPS: ':'Εκτίμηση: ')+pfDur(s.est)+' ανά επίσκεψη · <b>'+s.eph.toFixed(1)+' €/ώρα</b>'
         :(s.visits.length?s.visits.length+' επισκ. χωρίς χρόνο':'Καμία επίσκεψη σε αυτή την περίοδο'))
       +'</span></span><span style="text-align:right;white-space:nowrap"><span style="display:block;font-size:20px;font-weight:800;color:#1F5C3A">'+pfMoney(s.rev)+' <span style="font-size:12px;font-weight:700">/επίσκ.</span></span>'
       +'<span style="display:inline-block;font-size:11.5px;font-weight:700;padding:2px 8px;border-radius:20px;background:'+col[0]+';color:'+col[1]+'">'+pfVsTarget(s.eph)+(s.estOnly?' · εκτίμ.':'')+'</span></span></button>';
-    var ev=s.est?pfDur(s.est).replace('ω',':').replace(/[\s']/g,''):'';
-    if(s.est){ var eh=Math.floor(s.est/60), em=Math.round(s.est%60); ev=eh+':'+('0'+em).slice(-2); }
+    var gAvg=pfGpsAvg(s.c), mEst=pfEstManual(s.c), ev='';
+    if(mEst){ var eh=Math.floor(mEst/60), em=Math.round(mEst%60); ev=eh+':'+('0'+em).slice(-2); }
+    if(gAvg){
+      r+='<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:0 14px 10px;font-size:13px"><span>Συνήθης χρόνος στον κήπο</span>'
+        +'<b style="font-size:15px;color:#1F5C3A">📍 '+pfDur(gAvg.min)+'</b><span style="color:#5E5A50">μέσος όρος από '+gAvg.n+(gAvg.n===1?' επίσκεψη':' επισκέψεις')+' GPS</span></div>';
+    } else
     r+='<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:0 14px 10px;font-size:13px"><label for="pf-est-'+s.c.id+'">Συνήθης χρόνος στον κήπο</label>'
       +'<input id="pf-est-'+s.c.id+'" type="text" inputmode="numeric" maxlength="5" placeholder="1:30" value="'+ev+'" oninput="pfHMType(this)" onchange="pfSetEst(\''+s.c.id+'\',this.value)" style="width:76px;padding:6px 8px;border:1px solid #C9C2B0;border-radius:8px;font-size:15px">'
-      +'<span style="color:#5E5A50">ώρες:λεπτά</span></div>';
+      +'<span style="color:#5E5A50">ώρες:λεπτά · μέχρι να μετρήσει το GPS</span></div>';
     if(open){
       r+='<div style="padding:0 14px 12px;border-top:1px solid #EEE9DC">';
       var adv=pfAdvice(s); if(adv) r+='<div style="font-size:13px;background:#FCEFD2;color:#5C3B08;border-radius:10px;padding:8px 10px;margin-top:10px">💡 '+adv+'</div>';
