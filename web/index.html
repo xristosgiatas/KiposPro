@@ -4908,13 +4908,48 @@ function pfActive(){ return (clients||[]).filter(function(c){ return String(c.ar
 function pfClient(cid){ return (clients||[]).find(function(c){ return String(c.id)===String(cid); }); }
 
 /* --- Θέσεις πελατών: πρώτα η χειροκίνητη («Είμαι εδώ»), μετά από τη διεύθυνση --- */
+/* Θέση κήπου, με σειρά ακρίβειας:
+   1) «Ο κήπος είναι εδώ» ή μαθημένη από το «Επίσκεψη» (στο φύλλο: lat/lng — ίδια σε όλες τις συσκευές)
+   2) παλιά αποθηκευμένη σε αυτή τη συσκευή
+   3) από τη διεύθυνση με τους χάρτες Google (gLat/gLng, μόνο αν η διεύθυνση δεν άλλαξε)
+   4) από τη διεύθυνση με OpenStreetMap (παλιός τρόπος) */
 function pfPos(c){
+  if(!c) return null;
+  var la=parseFloat(c.lat), lo=parseFloat(c.lng); if(!isNaN(la)&&!isNaN(lo)&&la&&lo) return {lat:la,lon:lo,exact:true};
   var man=pfLS('kp_pf_cpos')||{}; if(man[c.id]) return man[c.id];
   if(!c.address) return null;
+  var ga=parseFloat(c.gLat), go=parseFloat(c.gLng);
+  if(!isNaN(ga)&&!isNaN(go)&&ga&&go&&String(c.gAddr||'').trim()===String(c.address).trim()) return {lat:ga,lon:go};
   try{ var g=JSON.parse(localStorage.getItem('kipospro_geo')||'{}'); var k=norm(c.address); if(g[k]) return g[k]; }catch(e){}
   return null;
 }
+/* γράφει την ακριβή θέση στο φύλλο (για όλες τις συσκευές) */
+function pfSaveExact(cid,lat,lon){
+  var c=pfClient(cid); if(!c) return;
+  c.lat=Math.round(lat*1e6)/1e6; c.lng=Math.round(lon*1e6)/1e6;
+  var man=pfLS('kp_pf_cpos')||{}; man[cid]={lat:c.lat,lon:c.lng}; pfLS('kp_pf_cpos',man);
+  try{ google.script.run.saveClient(pfEm(),{id:c.id,lat:c.lat,lng:c.lng}); }catch(e){}
+}
+var _pfGeoFail={};
 function pfGeocodeAll(done){
+  if(_pfGeoBusy) return; _pfGeoBusy=true;
+  /* κήποι με διεύθυνση αλλά χωρίς θέση από Google (ή η διεύθυνση άλλαξε) */
+  var need=pfActive().filter(function(c){ var la=parseFloat(c.lat); if(!isNaN(la)&&la) return false;
+    return c.address && !_pfGeoFail[c.id] && !(parseFloat(c.gLat) && String(c.gAddr||'').trim()===String(c.address).trim()); });
+  if(!need.length){ _pfGeoBusy=false; if(done) done(); return; }
+  var batch=need.slice(0,20).map(function(c){ return {id:c.id,address:c.address}; });
+  try{
+    google.script.run.withSuccessHandler(function(res){
+      (res||[]).forEach(function(r){ var c=pfClient(r.id); if(!c) return;
+        if(r.ok){ c.gLat=r.lat; c.gLng=r.lng; c.gAddr=r.addr; } else _pfGeoFail[r.id]=1; });
+      _pfGeoBusy=false;
+      if(need.length>20) setTimeout(function(){ pfGeocodeAll(done); },500);
+      else { if(done) done(); if(document.getElementById('pg-perf')&&document.getElementById('pg-perf').classList.contains('on')) renderPerf(); }
+    }).withFailureHandler(function(){ _pfGeoBusy=false; pfGeocodeOsm(done); }).geocodeClients(pfEm(),batch);
+  }catch(e){ _pfGeoBusy=false; pfGeocodeOsm(done); }
+}
+/* εφεδρικά, αν δεν έχει περαστεί ακόμα το νέο Code.gs */
+function pfGeocodeOsm(done){
   if(_pfGeoBusy) return; _pfGeoBusy=true;
   var list=pfActive().filter(function(c){ return c.address && !pfPos(c); }), i=0;
   (function next(){
@@ -4924,11 +4959,27 @@ function pfGeocodeAll(done){
   })();
 }
 function pfSetHere(cid){
-  if(!navigator.geolocation){ toast('Δεν υπάρχει GPS'); return; }
-  navigator.geolocation.getCurrentPosition(function(p){
-    var man=pfLS('kp_pf_cpos')||{}; man[cid]={lat:p.coords.latitude,lon:p.coords.longitude}; pfLS('kp_pf_cpos',man);
-    toast('Η θέση του κήπου αποθηκεύτηκε'); renderPerf();
-  },function(){ toast('Δεν βρέθηκε θέση — άνοιξε την τοποθεσία'); },{enableHighAccuracy:true,timeout:15000,maximumAge:0});
+  if(!navigator.geolocation){ toast('Αυτή η συσκευή δεν έχει GPS'); return; }
+  var c=pfClient(cid)||{};
+  toast('📍 Παίρνω τη θέση… μείνε λίγο ακίνητος');
+  var best=null, done=false, wid=null;
+  function finish(){
+    if(done) return; done=true; try{ navigator.geolocation.clearWatch(wid); }catch(e){}
+    if(!best){ toast('Δεν βρέθηκε θέση — έλεγξε ότι η τοποθεσία είναι ανοιχτή για τον browser'); return; }
+    if(best.coords.accuracy>100){ toast('Το σήμα GPS είναι αδύναμο ('+Math.round(best.coords.accuracy)+' μ.) — δοκίμασε ξανά σε ανοιχτό σημείο'); return; }
+    pfSaveExact(cid,best.coords.latitude,best.coords.longitude);
+    toast('✓ Αποθηκεύτηκε η θέση: '+(c.name||'')+' (ακρίβεια '+Math.round(best.coords.accuracy)+' μ.)'); renderPerf();
+  }
+  /* κρατάει το πιο ακριβές σήμα μέσα σε ~8 δευτερόλεπτα */
+  try{
+    wid=navigator.geolocation.watchPosition(function(p){
+      if(!best||p.coords.accuracy<best.coords.accuracy) best=p;
+      if(best.coords.accuracy<=20) finish();
+    },function(err){ if(!best){ done=true; try{ navigator.geolocation.clearWatch(wid); }catch(e){}
+      toast(err&&err.code===1?'Δεν επιτρέπεται η τοποθεσία — άνοιξέ τη για την εφαρμογή στις Ρυθμίσεις':'Δεν βρέθηκε θέση — δοκίμασε ξανά'); } },
+    {enableHighAccuracy:true,maximumAge:0,timeout:20000});
+  }catch(e){}
+  setTimeout(finish,8000);
 }
 
 /* --- Καταγραφή --- */
@@ -5067,7 +5118,7 @@ function pfAfterOk(cid){
   }
   /* μαθαίνει την ακριβή θέση του κήπου από το σημείο που πάτησες «Επίσκεψη» */
   if(plausible && T.stay && now-T.stay.since>=5*60000 && now-T.stay.last<10*60000){
-    var man=pfLS('kp_pf_cpos')||{}; man[cid]={lat:T.stay.lat,lon:T.stay.lon,learned:true}; pfLS('kp_pf_cpos',man);
+    pfSaveExact(cid,T.stay.lat,T.stay.lon);
   }
   setTimeout(function(){
     var v=pfFindOkVisit(cid,TODAY); if(!v) return;
@@ -5259,7 +5310,8 @@ function renderPerf(){
         +'<span style="display:flex;gap:6px"><button class="btn pfb" onclick="pfAdopt(\''+s.sid+'\')">Ήταν επίσκεψη</button><button class="btn pfb" onclick="pfDismiss(\''+s.sid+'\')" aria-label="Αγνόησε">✕</button></span></div>'; });
     h+='</div>';
   }
-  if(noPos) h+='<div style="font-size:12.5px;color:#7A4E0E;margin:0 2px 10px">⚠ '+noPos+' κήποι δεν έχουν θέση στον χάρτη — όταν είσαι εκεί, άνοιξέ τον και πάτα «📍 Ο κήπος είναι εδώ».</div>';
+  if(noPos){ var npL=pfActive().filter(function(c){ return !pfPos(c); });
+    h+='<div style="font-size:12.5px;color:#7A4E0E;margin:0 2px 10px">⚠ '+(_pfGeoBusy?'Ψάχνω τις διευθύνσεις στον χάρτη… ':'')+'Χωρίς θέση στον χάρτη: <b>'+npL.map(function(c){ return pfEsc(c.name)+(c.address?'':' (χωρίς διεύθυνση)'); }).join(', ')+'</b>. Η διεύθυνση δεν βρέθηκε — όταν είσαι εκεί, άνοιξε τον κήπο και πάτα «📍 Ο κήπος είναι εδώ», ή διόρθωσε τη διεύθυνση (οδός, αριθμός, περιοχή).</div>'; }
   /* λίστα */
   function row(s){
     var lv=pfLevel(s.eph), col=PF_COL[lv], open=!!_pfOpen[s.c.id];
