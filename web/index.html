@@ -5486,7 +5486,7 @@ function renderActivePage(){
   else renderClients();
 }
 
-var KP_BUILD='v20260901-chart';
+var KP_BUILD=(typeof KP_VERSION!=='undefined'?KP_VERSION:'v20260901-chart');
 function sbFoot(){
   document.getElementById('sb-foot').textContent=clients.length+' συντ. · '+ektas.length+' έκτακτες · '+KP_BUILD;
 }
