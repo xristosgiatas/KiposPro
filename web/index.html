@@ -4843,7 +4843,7 @@ function renderMsg(){
 }
 
 /* ===== ΑΠΟΔΟΣΗ ΚΗΠΩΝ + ΑΥΤΟΜΑΤΗ ΚΑΤΑΓΡΑΦΗ ΩΡΑΣ (GPS) ===== */
-var PF_R_IN=150, PF_R_OUT=220, _pfPos=null, _pfNear=null, PF_CONFIRM_MS=30000, PF_CLOSE_MS=3*3600000, PF_TRAVEL_MAX=120;
+var PF_R_IN=150, PF_R_OUT=220, _pfPos=null, _pfNear=null, PF_CONFIRM_MS=20000, _pfPendT=null, PF_CLOSE_MS=3*3600000, PF_TRAVEL_MAX=120;
 var _pfMode='m', _pfM=new Date().getMonth(), _pfY=new Date().getFullYear(), _pfOpen={}, _pfWatch=null, _pfLastFix=0, _pfGeoBusy=false;
 function pfLS(k,v){ try{ if(v===undefined){ var r=localStorage.getItem(k); return r?JSON.parse(r):null; } localStorage.setItem(k,JSON.stringify(v)); }catch(e){ return null; } }
 function pfTarget(){ var t=parseFloat(localStorage.getItem('kp_pf_target')); return isNaN(t)?25:t; }
@@ -5037,19 +5037,34 @@ function pfOnFix(p){
   var slow=(spd==null||isNaN(spd)||spd<3);
   if(near && near.d<=PF_R_IN && slow && (!T.cur || String(near.c.id)!==String(T.cur.cid))){
     if(T.pend && String(T.pend.cid)===String(near.c.id)){
-      if(ts-T.pend.ts>=PF_CONFIRM_MS){
-        if(T.cur) { pfClose(T,T.cur.outSince||T.cur.lastSeen); T=pfTrk(); }
-        var travel=null;
-        if(T.lastLeave && pfDay(T.lastLeave)===pfDay(T.pend.ts)){ var tm=(T.pend.ts-T.lastLeave)/60000; if(tm>=0&&tm<=PF_TRAVEL_MAX) travel=Math.round(tm); }
-        T.cur={cid:near.c.id,arriveTs:T.pend.ts,lastSeen:ts,outSince:null,errandMin:0,travelMin:travel,people:pfPeople(),emp:pfEmp(),sid:'s'+T.pend.ts};
-        T.pend=null; pfLS('kp_pf_trk',T);
-        pfUpsertSess(T.cur,false);
-        pfNotify('📍 Άφιξη '+pfHM(T.cur.arriveTs)+' — '+near.c.name);
-        if(document.getElementById('pg-perf')&&document.getElementById('pg-perf').classList.contains('on')) renderPerf();
-      }
-    } else { T.pend={cid:near.c.id,ts:ts}; pfLS('kp_pf_trk',T); }
+      if(ts-T.pend.ts>=PF_CONFIRM_MS) pfArrive(T,near.c,ts);
+    } else { T.pend={cid:near.c.id,ts:ts}; pfLS('kp_pf_trk',T); pfPendArm(); }
   } else if(T.pend && (!near || near.d>PF_R_OUT)) { T.pend=null; pfLS('kp_pf_trk',T); }
   pfBadge();
+}
+/* Επιβεβαίωση άφιξης */
+function pfArrive(T,c,ts){
+  if(!T.pend) return;
+  if(T.cur) { pfClose(T,T.cur.outSince||T.cur.lastSeen); T=pfTrk(); }
+  var travel=null;
+  if(T.lastLeave && pfDay(T.lastLeave)===pfDay(T.pend.ts)){ var tm=(T.pend.ts-T.lastLeave)/60000; if(tm>=0&&tm<=PF_TRAVEL_MAX) travel=Math.round(tm); }
+  T.cur={cid:c.id,arriveTs:T.pend.ts,lastSeen:ts,outSince:null,errandMin:0,travelMin:travel,people:pfPeople(),emp:pfEmp(),sid:'s'+T.pend.ts};
+  T.pend=null; pfLS('kp_pf_trk',T);
+  pfUpsertSess(T.cur,false);
+  pfNotify('📍 Άφιξη '+pfHM(T.cur.arriveTs)+' — '+c.name);
+  if(document.getElementById('pg-perf')&&document.getElementById('pg-perf').classList.contains('on')) renderPerf();
+}
+/* Όταν σταματάς, το κινητό στέλνει σπάνια νέο σήμα (δεν κινείσαι).
+   Γι' αυτό η άφιξη επιβεβαιώνεται και με χρονόμετρο, χωρίς να περιμένει το επόμενο σήμα. */
+function pfPendArm(){
+  clearTimeout(_pfPendT);
+  _pfPendT=setTimeout(function(){
+    var T=pfTrk(); if(!T.pend) return;
+    var c=pfClient(T.pend.cid), cp=pfPos(c||{}), now=Date.now();
+    if(!c||!cp||!_pfPos) return;
+    if(now-T.pend.ts<PF_CONFIRM_MS){ pfPendArm(); return; }
+    if(pfDist(_pfPos,cp)<=PF_R_IN) pfArrive(T,c,now); else { T.pend=null; pfLS('kp_pf_trk',T); pfBadge(); }
+  },PF_CONFIRM_MS+500);
 }
 /* Ειδοποίηση: μήνυμα + δόνηση */
 function pfNotify(msg){ try{ toast(msg); }catch(e){} try{ if(navigator.vibrate) navigator.vibrate([150,80,150]); }catch(e){} pfBadge(); }
