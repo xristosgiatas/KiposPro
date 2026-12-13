@@ -5691,6 +5691,8 @@ function dgWeekStart(off){
   return d;
 }
 
+/* Σάββατο μετά τις 21:00 και Κυριακή: η μπάρα ανοίγει στην επόμενη εβδομάδα */
+function dgDefaultWeekOff(){ var d=new Date(), w=d.getDay(); return (w===0 || (w===6 && d.getHours()>=21)) ? 1 : 0; }
 function dgBuildBar(){
   if(DG.bar) DG.bar.remove();
   var bar=document.createElement('div');
@@ -5721,7 +5723,7 @@ function dgBuildBar(){
 function dgStart(el,x,y,lazy){
   if(DG.on) return;
   DG.type=el.dataset.dgt||'client'; DG.lix=el.dataset.lix||''; DG.lazy=!!lazy;
-  DG.on=true; DG.cid=el.dataset.cid||el.dataset.swc; DG.name=el.dataset.cname||''; DG.weekOff=0; DG.hot=null;
+  DG.on=true; DG.cid=el.dataset.cid||el.dataset.swc; DG.name=el.dataset.cname||''; DG.weekOff=dgDefaultWeekOff(); DG.hot=null;
   el.classList.add('dg-src'); DG.src=el;
   var g=document.createElement('div');
   g.className='dg-ghost'; g.textContent=DG.name;
