@@ -5789,6 +5789,16 @@ function dgDrop(cid,name,iso,typ){
   var d=new Date(iso+'T12:00:00');
   toast('✓ '+(name||'Πελάτης')+' → '+DG_DN[(d.getDay()+6)%7]+' '+d.getDate());
   if(typeof renderSchedule==='function') renderSchedule();
+  setTimeout(dgRefresh,30);
+}
+/* ξαναζωγραφίζει την οθόνη που είσαι, ώστε να φανεί αμέσως ότι μπήκε στο πλάνο */
+function dgRefresh(){
+  var y=window.scrollY, act=document.querySelector('.page.on'), sc=act?act.scrollTop:0, keep=window._kpNav;
+  window._kpNav=true;
+  try{ renderActivePage(); }catch(e){}
+  try{ if(document.getElementById('mcl-body')) mclBody(); }catch(e){}
+  window._kpNav=keep;
+  try{ if(act) act.scrollTop=sc; window.scrollTo(0,y); }catch(e){}
 }
 
 /* ── σύρσιμο δεξιά = πληρωμή, αριστερά = πλάνο ── */
