@@ -4538,80 +4538,93 @@ function renderViva(){
 
 /* ===== ΑΡΙΣΤΕΡΟ ΜΕΝΟΥ: στήλη εικονιδίων + αναδυόμενο (1b) ===== */
 (function(){
-  var SV=function(p){ return '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">'+p+'</svg>'; };
-  var G=[
-    {k:'day',l:'Σήμερα',ic:SV('<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>'),ids:['schedule','rem','reports']},
-    {k:'cl',l:'Πελάτες',ic:SV('<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18 14.8c2 .7 3.2 2.4 3.6 5.2"/>'),ids:['clients','appts','quote','ekta','pelat','archive']},
-    {k:'money',l:'Χρήματα',ic:SV('<rect x="2.5" y="6" width="19" height="13" rx="2"/><path d="M2.5 10h19M6.5 15h4"/>'),ids:['fin','perf','docs','mydata','viva']},
-    {k:'tools',l:'Εργαλεία',ic:SV('<path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.5 2.5-2.4-.6-.6-2.4z"/>'),ids:['msg','map','plants','design','supply']},
-    {k:'set',l:'Ρυθμίσεις',ic:SV('<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>'),ids:['zoom','viewmob']}
-  ];
-  var cur='cl', hover=null, built=false;
-  function groupOf(id){ for(var i=0;i<G.length;i++) if(G[i].ids.indexOf(id)>=0) return G[i].k; return null; }
-  function activeGroup(){ var on=document.querySelector('.sb-nav .si.on'); return on?groupOf(String(on.id).replace('nav-','')):null; }
-  function show(k){
-    cur=k;
-    G.forEach(function(g){ var p=document.getElementById('sbp-'+g.k), r=document.getElementById('sbr-'+g.k); if(p) p.style.display=g.k===k?'flex':'none'; if(r) r.classList.toggle('on',g.k===k); });
+  /* ═══ ΜΕΝΟΥ ΥΠΟΛΟΓΙΣΤΗ «3a» — φωτεινή στήλη, όλα ορατά, ένα κλικ ═══ */
+  var MAIN=[['schedule','📅','Πλάνο εβδομάδας','#1F5C3A','#E3EEE6'],['quote','📋','Προσφορές','#8A5A0B','#FCEFD2'],['docs','🧾','Παραστατικά','#2F5E8A','#E4EDF6'],['fin','📊','Οικονομικά','#5B3F86','#EDE6F5'],['owed','€','Οφειλές','#9B2C22','#FBE4E1']];
+  var MORE=[['today','☀','Σήμερα'],['clients','🌿','Συντηρήσεις'],['appts','🛠','Δουλειές'],['ekta','🧱','Κατασκευές'],['perf','⏱','Απόδοση κήπων'],['msg','💬','Μηνύματα'],['rem','🔔','Υπενθυμίσεις'],['reports','📨','Αναφορές'],['pelat','👤','Πελατολόγιο'],['map','🗺','Χάρτης'],['design','📐','3D σχέδιο'],['plants','🌱','Φυτά'],['supply','📦','Αναλώσιμα'],['mydata','🏛','myDATA'],['viva','💳','Viva'],['archive','🗄','Αρχείο']];
+  var LOW=[['zoom','🔍','Μέγεθος οθόνης'],['viewmob','📱','Έκδοση κινητού']];
+  var NEW=[['📋','Νέα προσφορά',"go('quote')"],['🧾','Νέο παραστατικό','openReceiptPicker()'],['💸','Νέο έξοδο','fabExp()'],['🌿','Νέος πελάτης','openAddC()'],['🧱','Νέα κατασκευή','openAddEkta()'],['🔔','Υπενθύμιση',"remNew('')"]];
+  var built=false;
+  function css(){
+    var st=document.createElement('style'); st.id='sb3-css';
+    st.textContent=':root{--sb-w:252px}'
+      +'.sb{background:#FFFDF8!important;border-right:1px solid #E5E0D3}'
+      +'.sb .sb-logo{border-bottom:0;padding:16px 16px 10px}'
+      +'.sb .sb-logo-t{color:#12281F;font-size:15px}.sb .sb-logo-s{color:#6B7A70}'
+      +'.sb .sb-foot{color:#8A9389;border-top:1px solid #EEE9DC}'
+      +'.sb3{padding:4px 12px 12px!important;display:flex;flex-direction:column;gap:3px}'
+      +'.sb3-new{position:relative;margin:2px 0 12px}'
+      +'.sb3-newb{width:100%;border:0;border-radius:12px;background:#2C4A3B;color:#fff;font:inherit;font-size:14.5px;font-weight:800;padding:12px;cursor:pointer}'
+      +'.sb3-newb:hover{background:#1F3A2D}'
+      +'.sb3-menu{display:none;position:absolute;left:0;right:0;top:calc(100% + 6px);background:#fff;border:1px solid #D8D1BE;border-radius:14px;box-shadow:0 14px 34px rgba(0,0,0,.18);padding:6px;z-index:60}'
+      +'.sb3-menu.on{display:block}'
+      +'.sb3-menu button{display:flex;align-items:center;gap:10px;width:100%;border:0;background:none;border-radius:9px;padding:10px;font:inherit;font-size:14px;font-weight:700;color:#12281F;cursor:pointer;text-align:left}'
+      +'.sb3-menu button:hover,.sb3-menu button:focus-visible{background:#F1EEE6}'
+      +'.sb3 .si{color:#243A2B!important;font-weight:700;border-radius:12px;min-height:0;padding:8px 10px;gap:10px;background:transparent}'
+      +'.sb3 .si:hover{background:#F1EEE6!important;color:#12281F!important}'
+      +'.sb3 .si.on{background:#E3EEE6!important;color:#1D4632!important;font-weight:800}'
+      +'.sb3 .si-ic{flex:none}'
+      +'.sb3 .sb3-main .si{font-size:14.5px;padding:8px 10px}'
+      +'.sb3 .sb3-main .si-ic{width:30px!important;height:30px;border-radius:9px;display:flex!important;align-items:center;justify-content:center;font-size:15px!important;line-height:1!important}'
+      +'.sb3 .sb3-more .si{font-size:13.5px;font-weight:600;color:#33443A!important;padding:6px 10px}'
+      +'.sb3 .sb3-more .si-ic{width:20px!important;font-size:15px!important;line-height:1!important;text-align:center}'
+      +'.sb3 .sb3-n{margin-left:auto;font-size:12px;font-weight:800}'
+      +'.sb3 .sb3-pill{margin-left:auto;border-radius:9px;font-size:11px;font-weight:800;line-height:18px;padding:0 6px;color:#fff}'
+      +'.sb3 .sb3-hr{height:1px;background:#EEE9DC;margin:10px 6px}'
+      +'.sb3 .sb3-low{margin-top:auto;padding-top:8px}'
+      +'.sb3 .sb3-low .si{font-size:12.5px;color:#6B7A70!important;font-weight:600}'
+      +'.sb3 .sb-sec,.sb3 .rem-n{display:none!important}'
+      +'.sb3 #reports-badge{margin-left:auto!important}';
+    document.head.appendChild(st);
   }
-  window.sbEmoji=function(){ var EM=window._sbEM||{}; Object.keys(EM).forEach(function(id){ var b=document.getElementById('nav-'+id); var ic=b&&b.querySelector('.si-ic'); if(ic&&ic.getAttribute('data-em')!==EM[id]){ ic.textContent=EM[id]; ic.setAttribute('data-em',EM[id]); ic.style.fontSize='17px'; ic.style.lineHeight='1'; ic.style.color='initial'; } }); };
-  function badges(){ try{ sbEmoji(); }catch(e){}
-    var dayN=0, rb=document.getElementById('reports-badge'); if(rb&&rb.style.display!=='none') dayN+=parseInt(rb.textContent,10)||1;
-    var rn=document.querySelector('#nav-rem .rem-n'); if(rn) dayN+=parseInt(rn.textContent,10)||1;
-    var b=document.getElementById('sbr-b-day'); if(b){ b.style.display=dayN?'block':'none'; b.textContent=dayN; }
-    var CN=function(id,v){ var b=document.getElementById('nav-'+id); if(!b) return; var s=b.querySelector('.sb2-n'); if(!s){ s=document.createElement('span'); s.className='sb2-n'; b.appendChild(s); } s.textContent=v?v:''; };
-    try{ var T=toLocalISO(new Date()); CN('schedule',(schedule||[]).filter(function(s){return s.date===T;}).length||''); }catch(e){}
-    try{ CN('rem',(REM||[]).filter(function(r){return !r.done&&!r.visit&&r.date&&String(r.date)<=remToday();}).length||''); var rr=document.querySelector('#nav-rem .rem-n'); if(rr) rr.style.display='none'; }catch(e){}
-    try{ CN('clients',(clients||[]).filter(function(c){return !c.archived;}).length||''); }catch(e){}
-    try{ CN('appts',(appointments||[]).filter(function(a){return !a.done&&!a.archived;}).length||''); }catch(e){}
-    try{ CN('quote',(offers||[]).filter(function(o){return offStage(o)==='go';}).length||''); }catch(e){}
-    var vv=document.getElementById('sbr-viva-bal'); if(vv){ try{ var W=(VV&&VV.data&&VV.data.wallets)||[]; var t=W.reduce(function(s,w){return s+(+w.balance||0);},0); vv.textContent=W.length?Math.round(t).toLocaleString('el-GR')+' €':''; }catch(e){} }
-    if(!hover){ var a=activeGroup(); if(a&&a!==cur) show(a); }
+  function btn(id,ic,label,onclick){
+    var b=document.getElementById('nav-'+id);
+    if(!b){ b=document.createElement('button'); b.className='si'; b.id='nav-'+id; b.type='button'; b.setAttribute('onclick',onclick||("go('"+id+"')")); }
+    /* κρατάμε ό,τι σήμα (badge) είχε, αλλάζουμε εικονίδιο και τίτλο */
+    var keep=[].slice.call(b.querySelectorAll('#reports-badge,.rem-n,#sbr-viva-bal'));
+    b.innerHTML='<span class="si-ic" aria-hidden="true">'+ic+'</span><span class="sb3-l">'+label+'</span><span class="sb3-n"></span>';
+    keep.forEach(function(k){ b.appendChild(k); });
+    return b;
   }
   function build(){
     var nav=document.querySelector('.sb .sb-nav'); if(!nav||built) return; built=true;
-    var st=document.createElement('style');
-    st.textContent='.sb-nav.sb2{display:flex;padding:0;overflow:hidden}'
-      +'.sb2 .sb2-rail{width:70px;flex:none;display:flex;flex-direction:column;align-items:center;gap:4px;padding:10px 0;border-right:1px solid rgba(245,242,235,.1)}'
-      +'.sb2 .sb2-r{position:relative;width:58px;height:58px;border-radius:14px;border:0;background:transparent;color:#9DB8A7;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-family:inherit;font-size:10px;font-weight:700;transition:background .15s}'
-      +'.sb2 .sb2-r:hover{background:rgba(245,242,235,.08);color:#F5F2EB}'
-      +'.sb2 .sb2-r.on{background:rgba(245,242,235,.16);color:#F5F2EB}'
-      +'.sb2 .sb2-r .sb2-b{position:absolute;top:5px;right:7px;min-width:16px;height:16px;padding:0 4px;border-radius:8px;background:#B4623A;color:#fff;font-size:10px;font-weight:800;line-height:16px;display:none}'
-      +'.sb2 .sb2-set{}'
-      +':root{--sb-w:290px}'
-      +'.sb2 .sb2-panels{flex:1;min-width:0;overflow-y:auto;padding:14px 10px;background:#FFFDF8;border-right:1px solid #E5E0D3}'
-      +'.sb2 .sb2-p{flex-direction:column;gap:2px}'
-      +'.sb2 .sb2-t{font-size:17px;font-weight:800;color:#12281F;padding:4px 10px 12px}'
-      +'.sb2 .si{padding:10px;min-height:42px;font-size:14px;gap:9px;color:#243A2B;font-weight:700;border-radius:11px}'
-      +'.sb2 .si:hover{background:#F1EEE6;color:#12281F}'
-      +'.sb2 .si.on{background:#E3F0E7;color:#1D4632;font-weight:800}'
-      +'.sb2 .si-ic{width:20px;color:#6C7A70}'
-      +'.sb2 .si.on .si-ic{color:#2D6B4C}'
-      +'.sb2 .sb2-n{margin-left:auto;font-size:12px;font-weight:700;color:#6C7A70}'
-      +'.sb2 #reports-badge{margin-left:auto!important}'
-      +'.sb2 .sb-sec{display:none}';
-    document.head.appendChild(st);
-    var rail=document.createElement('div'); rail.className='sb2-rail';
-    var panels=document.createElement('div'); panels.className='sb2-panels';
-    G.forEach(function(g){
-      var b=document.createElement('button'); b.className='sb2-r'+(g.k==='set'?' sb2-set':''); b.id='sbr-'+g.k; b.type='button';
-      b.innerHTML=g.ic+'<span>'+g.l+'</span>'+(g.k==='day'?'<span class="sb2-b" id="sbr-b-day"></span>':'');
-      b.addEventListener('mouseenter',function(){ hover=g.k; show(g.k); });
-      b.addEventListener('click',function(){ hover=g.k; show(g.k); });
-      rail.appendChild(b);
-      var p=document.createElement('div'); p.className='sb2-p'; p.id='sbp-'+g.k; p.style.display='none';
-      p.innerHTML='<div class="sb2-t">'+g.l+'</div>';
-      g.ids.forEach(function(id){ var btn=document.getElementById('nav-'+id); if(btn) p.appendChild(btn); });
-      panels.appendChild(p);
-    });
-    // ό,τι κουμπί δεν ανήκει σε ομάδα πάει στους Πελάτες
-    [].slice.call(nav.querySelectorAll('.si')).forEach(function(btn){ if(!btn.closest('.sb2-p')) panels.querySelector('#sbp-cl').appendChild(btn); });
-    var EM={schedule:'📅',rem:'🔔',reports:'💬',clients:'🌿',appts:'🛠',quote:'📋',ekta:'🧱',pelat:'👤',archive:'🗄',fin:'📊',perf:'⏱',msg:'💬',docs:'🧾',mydata:'🏛',viva:'💳',map:'🗺',plants:'🌱',design:'📐',supply:'📦',zoom:'🔍',viewmob:'📱'};
-    window._sbEM=EM; sbEmoji();
-    var vb=document.getElementById('nav-viva'); if(vb&&!document.getElementById('sbr-viva-bal')){ var s=document.createElement('span'); s.id='sbr-viva-bal'; s.style.cssText='margin-left:auto;font-size:12px;font-weight:700;color:#2D6B4C'; vb.appendChild(s); }
-    nav.innerHTML=''; nav.classList.add('sb2'); nav.appendChild(rail); nav.appendChild(panels);
-    var sb=nav.closest('.sb')||nav; sb.addEventListener('mouseleave',function(){ hover=null; var a=activeGroup(); if(a) show(a); });
-    show(activeGroup()||'cl'); badges(); setInterval(badges,1500);
+    css();
+    var wrap=document.createElement('div'); wrap.className='sb3-wrap';
+    var nw=document.createElement('div'); nw.className='sb3-new';
+    nw.innerHTML='<button type="button" class="sb3-newb" aria-haspopup="true" aria-expanded="false">+ Νέο</button>'
+      +'<div class="sb3-menu" role="menu">'+NEW.map(function(n){ return '<button type="button" role="menuitem" onclick="sb3Close();'+n[2]+'"><span aria-hidden="true">'+n[0]+'</span>'+n[1]+'</button>'; }).join('')+'</div>';
+    var main=document.createElement('div'); main.className='sb3-main'; main.style.cssText='display:flex;flex-direction:column;gap:3px';
+    MAIN.forEach(function(m){ var b=btn(m[0],m[1],m[2]); var ic=b.querySelector('.si-ic'); ic.style.background=m[4]; ic.style.color=m[3]; main.appendChild(b); });
+    var more=document.createElement('div'); more.className='sb3-more'; more.style.cssText='display:flex;flex-direction:column;gap:1px';
+    MORE.forEach(function(m){ more.appendChild(btn(m[0],m[1],m[2])); });
+    var low=document.createElement('div'); low.className='sb3-low';
+    LOW.forEach(function(m){ low.appendChild(btn(m[0],m[1],m[2])); });
+    /* ό,τι άλλο κουμπί υπάρχει (μελλοντικά) πάει στα «υπόλοιπα» */
+    [].slice.call(nav.querySelectorAll('.si')).forEach(function(b){ if(!main.contains(b)&&!more.contains(b)&&!low.contains(b)) more.appendChild(b); });
+    nav.innerHTML=''; nav.classList.remove('sb2'); nav.classList.add('sb3');
+    var hr=document.createElement('div'); hr.className='sb3-hr';
+    nav.appendChild(nw); nav.appendChild(main); nav.appendChild(hr); nav.appendChild(more); nav.appendChild(low);
+    var nb=nw.querySelector('.sb3-newb'), mn=nw.querySelector('.sb3-menu');
+    nb.addEventListener('click',function(e){ e.stopPropagation(); var on=!mn.classList.contains('on'); mn.classList.toggle('on',on); nb.setAttribute('aria-expanded',on); });
+    document.addEventListener('click',function(e){ if(!nw.contains(e.target)) sb3Close(); });
+    document.addEventListener('keydown',function(e){ if(e.key==='Escape') sb3Close(); });
+    counts(); setInterval(counts,2000);
   }
+  window.sb3Close=function(){ var m=document.querySelector('.sb3-menu'), b=document.querySelector('.sb3-newb'); if(m) m.classList.remove('on'); if(b) b.setAttribute('aria-expanded','false'); };
+  function N(id,txt,pill,color){ var b=document.getElementById('nav-'+id); if(!b) return; var n=b.querySelector('.sb3-n'); if(!n) return;
+    n.textContent=txt||''; n.className=pill&&txt?'sb3-n sb3-pill':'sb3-n'; n.style.background=pill&&txt?pill:''; n.style.color=pill&&txt?'#fff':(color||'#6B7A70'); }
+  function counts(){
+    try{ var d=new Date(); d.setHours(12,0,0,0); var dow=(d.getDay()+6)%7; d.setDate(d.getDate()-dow);
+      var a=toLocalISO(d), e=new Date(d); e.setDate(e.getDate()+6); var z=toLocalISO(e);
+      N('schedule',(schedule||[]).filter(function(s){ return s.date>=a&&s.date<=z; }).length||'','', '#1F5C3A'); }catch(x){}
+    try{ N('quote',(offers||[]).filter(function(o){ return offStage(o)==='go'; }).length||'','#D99A2B'); }catch(x){}
+    try{ var tot=(typeof owedRows==='function'?owedRows():[]).reduce(function(s,r){ return s+(+r.amt||+r.amount||0); },0); N('owed',tot?Math.round(tot).toLocaleString('el-GR')+' €':'','','#9B2C22'); }catch(x){}
+    try{ N('clients',(clients||[]).filter(function(c){ return String(c.archived)!=='1'; }).length||''); }catch(x){}
+    try{ N('appts',(appointments||[]).filter(function(a){ return !a.done&&!a.archived; }).length||''); }catch(x){}
+    try{ N('rem',(REM||[]).filter(function(r){ return !r.done&&!r.visit&&r.date&&String(r.date)<=remToday(); }).length||'','#3C74A8'); }catch(x){}
+    try{ var T=toLocalISO(new Date()); N('today',(schedule||[]).filter(function(s){ return s.date===T; }).length||''); }catch(x){}
+    try{ var W=(VV&&VV.data&&VV.data.wallets)||[]; if(W.length){ var t=W.reduce(function(s,w){ return s+(+w.balance||0); },0); N('viva',Math.round(t).toLocaleString('el-GR')+' €','','#2D6B4C'); } }catch(x){}
+  }
+  window.sbEmoji=function(){}; /* το παλιό μενού το χρησιμοποιούσε */
   if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',function(){ setTimeout(build,300); }); else setTimeout(build,300);
 })();
 
