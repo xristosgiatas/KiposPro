@@ -3221,9 +3221,10 @@ function renderSchedule(){
       var apTime=(isEkta&&c)?fmtTime(c.time):'';
       var addrForMap=displayAddr||(c&&c.address)||'';
       var esc=addrForMap.replace(/"/g,'&quot;');
-      var openJs=!c?'':e.type==='appt'?"mclApptSheet('"+c.id+"')":e.type==='offer'?"mclOpen('p','"+c.id+"')":e.type==='ekta'?'':"showDet('"+c.id+"','schedule')";
+      var _hist=(e.type==='appt'||e.type==='ekta')&&c;
+      var openJs=!c?'':_hist?"showClientHistory(this.dataset.hn,this.dataset.ht)":e.type==='offer'?"mclOpen('p','"+c.id+"')":"showDet('"+c.id+"','schedule')";
       html+='<div>'
-        +'<div'+(openJs?' onclick="event.stopPropagation();'+openJs+'" title="Άνοιγμα καρτέλας"':'')+' style="font-size:12px;font-weight:700;'+(openJs?'cursor:pointer;text-decoration:underline;text-decoration-color:#cbd5e1;text-underline-offset:2px':'')+'">'+(isOffer?'🤝 ':isEkta?'⚡ ':'')+displayName+'</div>';
+        +'<div'+(_hist?' data-hn="'+String(c.name||'').replace(/"/g,'&quot;')+'" data-ht="'+String(c.tel||'').replace(/"/g,'&quot;')+'"':'')+(openJs?' onclick="event.stopPropagation();'+openJs+'" title="'+(_hist?'Ιστορικό πελάτη':'Άνοιγμα καρτέλας')+'"':'')+' style="font-size:12px;font-weight:700;'+(openJs?'cursor:pointer;text-decoration:underline;text-decoration-color:#cbd5e1;text-underline-offset:2px':'')+'">'+(isOffer?'🤝 ':isEkta?'⚡ ':'')+displayName+'</div>';
       if(apTime) html+='<div style="font-family:var(--mono);font-size:10px;color:'+(isOffer?'#3C6A88':'#6366f1')+';margin-top:1px">'+apTime+'</div>';
       if(displayAddr) html+='<div data-addr="'+esc+'" onclick="event.stopPropagation();openMapFor(this.dataset.addr,event)" title="Άνοιγμα στο Maps" style="font-size:10px;color:#3C6A88;margin-top:1px;cursor:pointer">🗺 '+displayAddr+'</div>';
       if(addrForMap) html+='<div data-km="'+esc+'" style="font-family:var(--mono);font-size:10px;color:var(--gd);margin-top:2px">…</div>';
@@ -7052,16 +7053,17 @@ function showEktaClientHistory() {
 
 function showClientHistory(name, tel) {
   // Find all ektas for this person (match by name or tel)
-  var history = ektas.filter(function(e){
-    return e.name === name || (tel && e.tel && e.tel.toString() === tel.toString());
-  }).sort(function(a,b){ return (b.date||'').localeCompare(a.date||''); });
+  /* ίδιο όνομα (χωρίς τόνους/κεφαλαία/κενά) ή ίδιο τηλέφωνο */
+  var _hn=function(x){ return String(x||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/\s+/g,' ').trim(); };
+  var _ht=function(x){ var d=String(x||'').replace(/\D/g,''); return d.length>=10?d.slice(-10):''; };
+  var N0=_hn(name), T0=_ht(tel);
+  var same=function(o){ return (N0 && _hn(o.name)===N0) || (T0 && _ht(o.tel)===T0); };
+  var history = ektas.filter(same).sort(function(a,b){ return (b.date||'').localeCompare(a.date||''); });
 
-  var apptH = appointments.filter(function(a){
-    return (a.name === name || (tel && a.tel && a.tel.toString() === tel.toString())) && !a.done;
-  });
+  var apptH = appointments.filter(function(a){ return same(a) && !a.done; });
 
   if(!history.length && !apptH.length){
-    toast('Δεν υπάρχει ιστορικό για αυτόν τον πελάτη');
+    toast('Πρώτη δουλειά με '+name+' — δεν υπάρχει ακόμα ιστορικό');
     return;
   }
 
