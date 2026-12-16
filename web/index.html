@@ -1875,7 +1875,9 @@ function renderToday(){
   if(total){
     h+='<div><div class="td-sec">ΔΙΑΔΡΟΜΗ ΗΜΕΡΑΣ</div><div class="td-list">';
     done.forEach(function(v){
-      h+='<div class="td-row dn"><div class="td-no">✓</div><div style="flex:1;min-width:0"><div class="n">'+tdEsc(v.clientName||'')+'</div></div></div>';
+      var dc=gc(v.clientId), dOwe=dc?tdOwe(dc):0;
+      h+='<div class="td-row dn" role="button" tabindex="0" onclick="tdDoneTap(\''+tdEsc(v.clientId)+'\')"><div class="td-no">✓</div><div style="flex:1;min-width:0"><div class="n">'+tdEsc(v.clientName||'')+'</div>'
+        +(dOwe?'<div class="s" style="color:#8E2A2A;font-weight:700;text-decoration:none">οφείλει '+fmt(dOwe)+' · πάτα για πληρωμή</div>':'<div class="s">✓ τίποτα σε εκκρεμότητα</div>')+'</div></div>';
     });
     var _tdOS=false, _tdHasC=left.some(function(x){return x.e.type!=='offer';});
     left.forEach(function(x,i){
@@ -1912,6 +1914,12 @@ function tdFillKm(addr){
   }catch(e){}
 }
 function tdPick(id){ _tdSel=(String(_tdSel)===String(id))?null:id; renderToday(); var r=document.getElementById('today-root'); if(r&&r.scrollTo) window.scrollTo({top:0,behavior:'smooth'}); }
+/* πάτημα σε ολοκληρωμένη επίσκεψη: πληρωμή αν οφείλει, αλλιώς η καρτέλα του πελάτη */
+function tdDoneTap(cid){
+  var c=gc(cid); if(!c){ toast('Δεν βρέθηκε ο πελάτης'); return; }
+  if(c.months && tdOweRows(c).length) tdPay(cid);
+  else { try{ showDet(cid,'today'); }catch(e){ toast('Δεν οφείλει τίποτα ✓'); } }
+}
 function tdPay(cid){
   var c=gc(cid); if(!c||!c.months) return;
   var rows=tdOweRows(c); if(!rows.length) return;
@@ -5024,9 +5032,16 @@ function pfRin(c){ var p=pfPos(c||{}); if(!p) return 0; return p.exact?60:(p.g?1
 function pfRout(c){ return pfRin(c)+70; }
 /* Πόση ώρα πρέπει να μείνεις ακίνητος για να γραφτεί άφιξη: πολύ κοντά 20", πιο μακριά 2' */
 function pfDwell(d){ return d<=50?20000:120000; }
+/* κήποι που έχουν ήδη γίνει σήμερα (επίσκεψη) και δεν είναι ανοιχτή καταγραφή εκεί: δεν ξαναπιάνονται */
+function pfDoneToday(day){
+  var ids={}, T=pfTrk();
+  (typeof visits!=='undefined'&&visits||[]).forEach(function(v){ if(v&&v.date===day) ids[String(v.clientId)]=1; });
+  if(T.cur) delete ids[String(T.cur.cid)];
+  return ids;
+}
 function pfNearest(pos,ts){
-  var best=null, plan=pfPlanned(pfDay(ts||Date.now()));
-  pfActive().forEach(function(c){ if(!plan[String(c.id)]) return; var p=pfPos(c); if(!p) return; var d=pfDist(pos,p); if(!best||d<best.d) best={c:c,d:d}; });
+  var best=null, day=pfDay(ts||Date.now()), plan=pfPlanned(day), doneT=pfDoneToday(day);
+  pfActive().forEach(function(c){ if(!plan[String(c.id)] || doneT[String(c.id)]) return; var p=pfPos(c); if(!p) return; var d=pfDist(pos,p); if(!best||d<best.d) best={c:c,d:d}; });
   return best;
 }
 function pfTrk(){ return pfLS('kp_pf_trk')||{}; }
@@ -5065,6 +5080,7 @@ function pfOnFix(p){
       var gap=ts-T.cur.lastSeen;
       T.cur.outSince = gap>600000 ? Math.max(T.cur.lastSeen, ts-Math.min(300000,(d-PF_R_IN)/8*1000)) : T.cur.lastSeen;
       var lc=pfClient(T.cur.cid); pfNotify('🚗 Αναχώρηση '+pfHM(T.cur.outSince)+' — '+(lc?lc.name:''));
+      pfLS('kp_pf_trk',T); pfAutoOk(T.cur);
     }
     if(T.cur.outSince && ts-T.cur.outSince>PF_CLOSE_MS){ pfClose(T,T.cur.outSince); T=pfTrk(); }
     else pfLS('kp_pf_trk',T);
@@ -5120,6 +5136,22 @@ function pfAdoptLive(){
 /* Ήρθες από μακριά; Μια συσκευή που ανοίγει μέσα στον κήπο (π.χ. το κινητό στη μέση της δουλειάς)
    δεν έχει δει τη διαδρομή, άρα δεν γράφει δική της άφιξη. */
 function pfCameFromAway(T,cp,ts){ return (T.trail||[]).some(function(q){ return ts-q.ts<=25*60000 && pfDist(q,cp)>300; }); }
+/* Αυτόματο «Επίσκεψη»: έμεινες τουλάχιστον 10' και έφυγες → σημειώνεται μόνο του.
+   Η καταγραφή μένει ανοιχτή, ώστε αν γυρίσεις (π.χ. έκτακτη αγορά) να συνεχίσει κανονικά. */
+var _pfAutoOkOn=false;
+function pfAutoOk(cur){
+  if(!cur||cur.adopted) return;                      /* το κάνει η συσκευή που έγραψε την άφιξη */
+  var stay=((cur.outSince||Date.now())-cur.arriveTs)/60000; if(stay<10) return;
+  var c=pfClient(cur.cid); if(!c) return;            /* μόνο πελάτες συντήρησης */
+  var day=pfDay(cur.arriveTs);
+  if((visits||[]).some(function(v){ return String(v.clientId)===String(cur.cid) && v.date===day; })) return;
+  var e=(schedule||[]).find(function(x){ return x.date===day && String(x.clientId)===String(cur.cid) && (!x.type||x.type==='client'); });
+  _pfAutoOkOn=true;
+  try{ if(e && typeof schedVisit==='function') schedVisit(e.id,cur.cid); else if(typeof newVisitToday==='function') newVisitToday(cur.cid); }catch(x){}
+  _pfAutoOkOn=false;
+  pfNotify('✓ Επίσκεψη σημειώθηκε αυτόματα — '+c.name+' ('+Math.round(stay)+'\')');
+  try{ if(typeof renderToday==='function' && document.getElementById('pg-today') && document.getElementById('pg-today').classList.contains('on')) renderToday(); }catch(x){}
+}
 /* Επιβεβαίωση άφιξης */
 function pfArrive(T,c,ts){
   if(!T.pend) return;
@@ -5202,6 +5234,7 @@ function pfWriteVisit(s){
 /* Όταν πατιέται «ΟΚ» για έναν πελάτη: δένεται με την καταγραφή της ημέρας */
 function pfAfterOk(cid){
   /* «Επίσκεψη/ΟΚ» στον κήπο που είσαι τώρα = αναχώρηση εκείνη τη στιγμή */
+  if(_pfAutoOkOn){ setTimeout(function(){ var v=pfFindOkVisit(cid,TODAY); if(!v) return; var L=pfSess(); for(var i=L.length-1;i>=0;i--){ if(String(L[i].cid)===String(cid)&&L[i].day===TODAY&&!L[i].vid){ L[i].vid=v.id; break; } } pfSaveSess(L); },300); return; }
   var T=pfTrk(), now=Date.now(), c=pfClient(cid)||{}, cp=pfPos(c);
   var here=(_pfPos && now-_pfPos.ts<10*60000) ? _pfPos : null;
   var plausible=here && (!cp || pfDist(here,cp)<1500);   /* είσαι όντως κοντά σε αυτόν τον κήπο */
