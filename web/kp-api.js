@@ -20,11 +20,13 @@
     prosf_init:1, prosf_savePdf:1, prosf_catGet:1,
     mydata_summary:1, mydata_setExcluded:1, rem_list:1, viva_summary:1, createWorkReport:1, getStagePhotos:1, uploadStagePhoto:1, getJobPhotos:1, uploadJobPhoto:1,
     getOfferPhotos:1, uploadOfferPhoto:1, kpBackupInfo:1,
-    saveDesign3D:1, loadDesign3D:1, listDesigns3D:1, deleteDesign3D:1
+    saveDesign3D:1, loadDesign3D:1, listDesigns3D:1, deleteDesign3D:1,
+    /* καταγραφή GPS: κατευθείαν, χωρίς ουρά — δεν πρέπει να καθυστερούν τον συγχρονισμό */
+    pfDaySync:1, pfLiveSet:1, geocodeClients:1
   };
   var SLOW = { saveDesign3D:1, loadDesign3D:1, createWorkReport:1, mydata_summary:1, uploadStagePhoto:1, uploadOfferPhoto:1, uploadJobPhoto:1, uploadPhoto:1, uploadDocFile:1, createQuotePdf:1, createReceipt:1, sendReceiptEmail:1, loadAll:1, prosf_savePdf:1 };
 
-  var KP_VERSION = '2026-12-16b';
+  var KP_VERSION = '2026-12-20a';
   window.KP_WEB = true;
   window.KP_VERSION = KP_VERSION;
 
@@ -35,7 +37,9 @@
     } catch (e) {}
     return null;
   }
-  var DEV = localStorage.getItem('kp_dev') || (function () { var d = Math.random().toString(36).slice(2, 10); try { localStorage.setItem('kp_dev', d); } catch (e) {} return d; })();
+  var DEV0 = localStorage.getItem('kp_dev') || (function () { var d = Math.random().toString(36).slice(2, 10); try { localStorage.setItem('kp_dev', d); } catch (e) {} return d; })();
+  /* κάθε παράθυρο/καρτέλα μετράει σαν ξεχωριστή συσκευή — αλλιώς δύο παράθυρα στον ίδιο υπολογιστή δεν «βλέπουν» το ένα το άλλο */
+  var DEV = (function () { var t = ''; try { t = sessionStorage.getItem('kp_tab'); if (!t) { t = Math.random().toString(36).slice(2, 6); sessionStorage.setItem('kp_tab', t); } } catch (e) {} return t ? DEV0.slice(0, 16) + '.' + t : DEV0; })();
   function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 10); }
   function netErr(msg) { var e = new Error(msg || 'Χωρίς σύνδεση'); e.network = true; return e; }
 
@@ -264,6 +268,7 @@
     }
     _flushP = next().then(function () {
       _flushing = false; _flushP = null; badge();
+      if (synced) { try { localStorage.setItem('kp_bump', String(Date.now())); } catch (e) {} }
       if (synced && _wasQueued && !queue().length) { _wasQueued = false; kpNote('✓ Συγχρονίστηκαν ' + synced + ' αλλαγ' + (synced === 1 ? 'ή' : 'ές')); }
     }, function (e) { _flushing = false; _flushP = null; badge(); if (e && e.network) suspectOffline(); });
     return _flushP;
@@ -481,7 +486,9 @@
     } catch (e) {}
     return false;
   }
-  setInterval(function () { checkStamp('χρόνος'); }, 30000);
+  setInterval(function () { checkStamp('χρόνος'); }, 15000);
+  /* άλλο παράθυρο στον ίδιο υπολογιστή/browser μόλις αποθήκευσε: έλεγχος αμέσως */
+  window.addEventListener('storage', function (e) { if (e.key === 'kp_bump') setTimeout(function () { checkStamp('άλλο παράθυρο'); }, 1200); });
   window.addEventListener('focus', function () { checkStamp('επιστροφή'); });
   window.addEventListener('pageshow', function () { checkStamp('επιστροφή'); });
 
