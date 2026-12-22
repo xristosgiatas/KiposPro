@@ -9,6 +9,12 @@
 <meta name="apple-mobile-web-app-title" content="Ο κήπος μου">
 <link rel="apple-touch-icon" href="../web/icon-192.png">
 <link rel="icon" href="../web/icon-192.png">
+<script>
+/* Android/υπολογιστής: manifest για εγκατάσταση. iPhone: χωρίς manifest, ώστε η
+   «Προσθήκη στην οθόνη Αφετηρίας» να κρατήσει τον προσωπικό σύνδεσμο. */
+(function(){ var ios=/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1);
+  if(!ios){ var l=document.createElement("link"); l.rel="manifest"; l.href="manifest.json"; document.head.appendChild(l); } })();
+</script>
 <title>Ο κήπος μου</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -83,6 +89,44 @@ textarea:focus,.cat:focus-visible,.pbtn:focus-visible,.seg button:focus-visible,
 .tip button{margin-left:auto;border:0;background:none;font-size:18px;line-height:1;color:var(--muted);cursor:pointer;padding:0 2px}
 .center{text-align:center;color:var(--muted);padding:40px 0}
 [hidden]{display:none!important}
+.top{display:flex;align-items:center;gap:12px;margin:4px 2px 16px}
+.top img{width:46px;height:46px;border-radius:13px;flex-shrink:0;background:var(--g)}
+.top .hello{font-size:22px;margin:2px 0 0}
+.bal{display:block;width:100%;text-align:left;cursor:pointer;background:#FFF6EC;border:1px solid #EBD3B8;border-radius:18px;padding:18px;margin-bottom:14px;font:inherit;color:inherit}
+.bal .k{display:flex;justify-content:space-between;align-items:center;font-size:13px;font-weight:600;color:#8A5A2B}
+.bal .v{font-size:40px;font-weight:800;color:#7A3E12;line-height:1.15;margin:4px 0 2px}
+.bal .m{display:flex;justify-content:space-between;font-size:13px;font-weight:600;color:#8A5A2B}
+.bal .m u{text-underline-offset:3px}
+.bal.ok{background:var(--g-soft);border-color:#CFE0D4;display:flex;align-items:center;gap:14px;cursor:default}
+.bal.ok .chk{width:52px;height:52px;border-radius:50%;background:var(--g);color:#fff;display:grid;place-items:center;font-size:26px;font-weight:800;flex-shrink:0}
+.bal.ok b{display:block;font-size:20px;color:#1F4C37}
+.bal.ok small{font-size:13px;color:#3F5F4C}
+.bal.flash{animation:flash 1.2s ease}
+@keyframes flash{0%{box-shadow:0 0 0 0 rgba(47,107,79,.55)}100%{box-shadow:0 0 0 14px rgba(47,107,79,0)}}
+.bigbtn{width:100%;min-height:60px;border:0;border-radius:16px;background:var(--g);color:#fff;font-size:16.5px;font-weight:700;cursor:pointer;margin-bottom:12px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px}
+.two a{display:flex;align-items:center;justify-content:center;gap:8px;min-height:52px;border-radius:14px;border:1.5px solid var(--line);background:#fff;font-weight:700;text-decoration:none;color:var(--ink)}
+.back{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 4px;margin:0 0 8px;border:0;background:none;font-weight:700;color:var(--g);cursor:pointer;font-size:15px}
+.ov{position:fixed;inset:0;background:rgba(20,28,22,.45);z-index:20;display:flex;align-items:flex-end;justify-content:center}
+.sheet{width:100%;max-width:480px;background:#fff;border-radius:24px 24px 0 0;padding:10px 20px calc(env(safe-area-inset-bottom,0px) + 24px);max-height:85vh;overflow:auto}
+.sheet .grab{width:40px;height:5px;border-radius:3px;background:#D8D3C7;margin:0 auto 14px}
+.sheet h3{font-size:19px;margin:0;flex:1}
+.sheet .x{width:40px;height:40px;border:0;background:none;font-size:24px;color:var(--muted);cursor:pointer}
+.brow{display:flex;justify-content:space-between;gap:12px;padding:12px 0;border-bottom:1px solid #EEEAE0;font-size:15px}
+.brow b{white-space:nowrap}
+.brow.tot{border:0;padding-top:16px;font-size:17px;font-weight:700}
+.brow.tot b{font-size:20px;color:#7A3E12}
+.inst{margin:14px;max-width:452px;width:100%;background:#fff;border-radius:24px;padding:24px 20px;text-align:center}
+.inst img{width:72px;height:72px;border-radius:20px}
+.inst h3{font-size:20px;margin:14px 0 6px}
+.inst p{color:var(--muted);margin:0;font-size:14.5px}
+.inst .st{display:flex;gap:12px;align-items:center;text-align:left;margin-top:14px;font-weight:600;font-size:15px}
+.inst .st i{font-style:normal;width:32px;height:32px;border-radius:50%;background:var(--g);color:#fff;display:grid;place-items:center;font-weight:800;flex-shrink:0}
+.inst .shr{display:inline-grid;place-items:center;width:30px;height:30px;border-radius:8px;background:#EEF3F8;color:#2F6FD8;font-size:17px;vertical-align:middle}
+.later{margin-top:10px;min-height:44px;border:0;background:none;color:var(--muted);font-weight:600;font-size:14.5px;cursor:pointer}
+.arrow{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom,0px) + 4px);transform:translateX(-50%);font-size:36px;font-weight:800;color:#fff;z-index:21;animation:bob 1s ease-in-out infinite}
+@keyframes bob{50%{transform:translate(-50%,8px)}}
+.addhome{display:block;margin:6px auto 0;border:0;background:none;color:var(--g);font-weight:600;font-size:13.5px;cursor:pointer;min-height:40px}
 </style>
 </head>
 <body>
@@ -94,22 +138,29 @@ textarea:focus,.cat:focus-visible,.pbtn:focus-visible,.seg button:focus-visible,
   </div>
 
   <div id="app" hidden>
-    <div class="hdr">
-      <div class="biz" id="biz"></div>
-      <h1 class="hello" id="hello"></h1>
-      <button type="button" id="upd" onclick="manualRefresh()" style="margin-top:6px;background:none;border:0;padding:4px 0;font:inherit;font-size:12px;color:#5b6b62;cursor:pointer;display:flex;align-items:center;gap:5px">↻ <span id="updt">Ενημέρωση…</span></button>
+    <div class="top">
+      <img src="../web/icon-192.png" alt="">
+      <div><div class="biz" id="biz"></div><h1 class="hello" id="hello"></h1></div>
     </div>
 
-    <div class="tip" id="tip" hidden>
-      <span>Για να το έχετε πάντα πρόχειρο: πατήστε <b>⬆ Κοινή χρήση</b> και <b>«Προσθήκη στην οικ. οθόνη»</b>.</span>
-      <button type="button" aria-label="Κλείσιμο" onclick="hideTip()">×</button>
+    <div id="home">
+      <button type="button" class="bal" id="bal" hidden></button>
+
+      <div class="card next" id="next" hidden>
+        <div class="ic" aria-hidden="true">📅</div>
+        <div><div class="k">Επόμενη επίσκεψη</div><div class="v" id="nextv"></div></div>
+      </div>
+
+      <button type="button" class="bigbtn" onclick="showForm()">📷 Αναφέρετε κάτι στον κήπο</button>
+
+      <div class="two" id="contact" hidden>
+        <a id="call">📞 Κλήση</a>
+        <a id="sms">💬 Μήνυμα</a>
+      </div>
     </div>
 
-    <div class="card next" id="next" hidden>
-      <div class="ic" aria-hidden="true">🌿</div>
-      <div><div class="k">Επόμενη επίσκεψη</div><div class="v" id="nextv"></div></div>
-    </div>
-
+    <div id="formview" hidden>
+      <button type="button" class="back" onclick="showHome()">‹ Πίσω</button>
     <div class="card" id="form">
       <h2>Αναφέρετε κάτι στον κήπο</h2>
 
@@ -148,7 +199,8 @@ textarea:focus,.cat:focus-visible,.pbtn:focus-visible,.seg button:focus-visible,
       <div class="big" aria-hidden="true">✓</div>
       <h2>Η αναφορά στάλθηκε</h2>
       <p id="donetxt">Θα τη δούμε και θα σας ενημερώσουμε.</p>
-      <button type="button" class="ghost" onclick="resetForm()">Νέα αναφορά</button>
+      <button type="button" class="ghost" onclick="resetForm();showHome()">Πίσω στην αρχική</button>
+    </div>
     </div>
 
     <div class="card hist" id="hist" hidden>
@@ -156,8 +208,23 @@ textarea:focus,.cat:focus-visible,.pbtn:focus-visible,.seg button:focus-visible,
       <div id="histlist"></div>
     </div>
 
-    <a class="call" id="call" hidden>📞 Επικοινωνία</a>
+    <div style="text-align:center">
+      <button type="button" id="upd" onclick="manualRefresh()" style="background:none;border:0;padding:6px 0;font:inherit;font-size:12px;color:#5b6b62;cursor:pointer">↻ <span id="updt">Ενημέρωση…</span></button>
+      <button type="button" class="addhome" id="addhome" hidden onclick="showInstall(true)">📲 Βάλτε το στην αρχική οθόνη</button>
+    </div>
   </div>
+</div>
+
+<div class="ov" id="sheet" hidden onclick="if(event.target===this)closeSheet()">
+  <div class="sheet" role="dialog" aria-label="Ανάλυση υπολοίπου">
+    <div class="grab"></div>
+    <div style="display:flex;align-items:center"><h3>Ανάλυση υπολοίπου</h3><button type="button" class="x" aria-label="Κλείσιμο" onclick="closeSheet()">×</button></div>
+    <div id="sheetbody" style="margin-top:6px"></div>
+  </div>
+</div>
+
+<div class="ov" id="inst" hidden>
+  <div class="inst" role="dialog" aria-label="Εγκατάσταση" id="instbody"></div>
 </div>
 
 <script>
@@ -165,6 +232,8 @@ textarea:focus,.cat:focus-visible,.pbtn:focus-visible,.seg button:focus-visible,
 var API = "https://script.google.com/macros/s/AKfycbxAM8SSO5C7OL7dbaGApmaRKLSoBXduLZ1ejZK-h6T53Wj7qgPf8FN1RLjr5aa4l6OSmg/exec";
 var TOKEN = (location.search.match(/[?&]p=([^&]+)/)||[])[1] || "";
 try { TOKEN = decodeURIComponent(TOKEN); } catch(e) {}
+/* Ο σύνδεσμος μένει αποθηκευμένος: η εφαρμογή της αρχικής οθόνης (Android) ανοίγει χωρίς ?p= */
+try { if(TOKEN) localStorage.setItem("kp_portal_token", TOKEN); else TOKEN = localStorage.getItem("kp_portal_token") || ""; } catch(e) {}
 var CK = "kp_portal_" + TOKEN.slice(0,40);
 var CATS = {water:"Πότισμα", plant:"Φυτό", pest:"Έντομα / αρρώστια", prune:"Κλάδεμα", other:"Άλλο"};
 var DAYS = ["Κυριακή","Δευτέρα","Τρίτη","Τετάρτη","Πέμπτη","Παρασκευή","Σάββατο"];
@@ -189,16 +258,50 @@ function render(info){
   $("app").hidden = false;
   $("biz").textContent = info.business || "KiposPro";
   var first = String(info.name||"").trim();
-  $("hello").textContent = first ? "Καλώς ήρθατε, " + first : "Καλώς ήρθατε";
+  var hr=new Date().getHours(), gr = hr<12 ? "Καλημέρα" : (hr<18 ? "Καλό απόγευμα" : "Καλησπέρα");
+  $("hello").textContent = first ? gr + ", " + first : gr;
   document.title = (info.business || "Ο κήπος μου");
   if(info.nextVisit){ $("next").hidden=false; $("nextv").textContent = day(info.nextVisit); $("waitsub").textContent = "Θα το δούμε στην επίσκεψη της " + day(info.nextVisit); }
   else { $("next").hidden=true; $("waitsub").textContent = "Θα το δούμε στην επόμενη επίσκεψη"; }
-  if(info.phone){ var c=$("call"); c.hidden=false; c.href="tel:"+String(info.phone).replace(/[^\d+]/g,""); c.textContent="📞 Επικοινωνία · "+info.phone; }
+  if(info.phone){ var ph=String(info.phone).replace(/[^\d+]/g,""); $("contact").hidden=false; $("call").href="tel:"+ph; $("sms").href="sms:"+ph; }
+  else $("contact").hidden=true;
+  renderBal();
   renderHist();
+  if(!S._shown){ S._shown=1; try{ afterFirstRender(); }catch(e){} }
 }
+function money(v){ v=Math.round(Number(v||0)*100)/100; return (v%1 ? v.toFixed(2).replace(".",",") : String(v)) + " €"; }
+var _lastTot=null;
+function renderBal(){
+  var b=(S.info&&S.info.balance), el=$("bal");
+  if(!b){ el.hidden=true; return; }
+  el.hidden=false;
+  var t=Number(b.total||0);
+  if(t>0.005){
+    var n=(b.items||[]).length;
+    el.className="bal"; el.disabled=false;
+    el.innerHTML='<div class="k"><span>Υπόλοιπο</span></div><div class="v">'+money(t)+'</div>'
+      +'<div class="m"><span>'+(n===1?"1 χρέωση":n+" χρεώσεις")+'</span><u>Δείτε ανάλυση ›</u></div>';
+  } else {
+    el.className="bal ok"; el.disabled=true;
+    el.innerHTML='<span class="chk">✓</span><span><b>Είστε εντάξει</b><small>Δεν υπάρχει υπόλοιπο. Ευχαριστούμε!</small></span>';
+  }
+  if(_lastTot!==null && _lastTot!==t){ el.classList.remove("flash"); void el.offsetWidth; el.classList.add("flash"); }
+  _lastTot=t;
+  if(!$("sheet").hidden) fillSheet();
+}
+function fillSheet(){
+  var b=(S.info&&S.info.balance)||{items:[],total:0};
+  if(!(Number(b.total)>0.005)){ closeSheet(); return; }
+  $("sheetbody").innerHTML=(b.items||[]).map(function(x){ return '<div class="brow"><span>'+esc(x.label)+'</span><b>'+money(x.amt)+'</b></div>'; }).join("")
+    +'<div class="brow tot"><span>Σύνολο</span><b>'+money(b.total)+'</b></div>';
+}
+$("bal").addEventListener("click", function(){ if(this.disabled) return; fillSheet(); $("sheet").hidden=false; });
+window.closeSheet=function(){ $("sheet").hidden=true; };
+window.showForm=function(){ $("home").hidden=true; $("hist").hidden=true; $("formview").hidden=false; window.scrollTo(0,0); };
+window.showHome=function(){ $("formview").hidden=true; $("home").hidden=false; renderHist(); window.scrollTo(0,0); };
 function renderHist(){
   var reps = (S.info && S.info.reports) || [];
-  $("hist").hidden = !reps.length;
+  $("hist").hidden = !reps.length || !$("formview").hidden;
   $("histlist").innerHTML = reps.map(function(r){
     var done = r.status==="done", open = !!S.open[r.id];
     var title = r.category && CATS[r.category] ? CATS[r.category] : (r.description ? r.description.slice(0,48) : "Αναφορά");
@@ -303,14 +406,55 @@ window.resetForm = function(){
   $("done").hidden = true; $("form").hidden = false; window.scrollTo(0,0);
 };
 
-/* ---------- προσθήκη στην αρχική οθόνη (iPhone) ---------- */
-var ios = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform==="MacIntel" && navigator.maxTouchPoints>1);
+/* ---------- εγκατάσταση στην αρχική οθόνη ---------- */
+var ua=navigator.userAgent;
+var ios = /iPad|iPhone|iPod/.test(ua) || (navigator.platform==="MacIntel" && navigator.maxTouchPoints>1);
+var iosSafari = ios && !/CriOS|FxiOS|EdgiOS|OPiOS/.test(ua);
 var standalone = window.navigator.standalone || matchMedia("(display-mode: standalone)").matches;
-if(ios && !standalone && !localStorage.getItem("kp_portal_tip")) $("tip").hidden = false;
-window.hideTip = function(){ $("tip").hidden = true; try{ localStorage.setItem("kp_portal_tip","1"); }catch(e){} };
+var _bip=null;
+if("serviceWorker" in navigator && !ios){ try{ navigator.serviceWorker.register("sw.js"); }catch(e){} }
+function instSnoozed(){ try{ return Date.now() - Number(localStorage.getItem("kp_portal_inst_no")||0) < 3*864e5; }catch(e){ return false; } }
+function canInstall(){ return !standalone && (ios || !!_bip); }
+window.addEventListener("beforeinstallprompt", function(e){
+  e.preventDefault(); _bip=e;
+  if(S.info && S.info.valid){ $("addhome").hidden=false; if(!instSnoozed()) setTimeout(function(){ showInstall(false); }, 900); }
+});
+window.addEventListener("appinstalled", function(){ _bip=null; hideInstall(); $("addhome").hidden=true; });
+window.showInstall=function(manual){
+  if(standalone || !S.info || !S.info.valid) return;
+  if(!manual && instSnoozed()) return;
+  var h;
+  if(_bip){
+    h='<img src="../web/icon-192.png" alt=""><h3>Ο κήπος σας στο κινητό</h3><p>Βάλτε την εφαρμογή στην αρχική σας οθόνη για να βλέπετε το υπόλοιπο και την επόμενη επίσκεψη με ένα πάτημα.</p>'
+      +'<button type="button" class="bigbtn" style="margin:18px 0 0" onclick="doInstall()">📲 Εγκατάσταση</button>';
+  } else if(ios){
+    h='<h3 style="margin-top:0">Βάλτε το στην αρχική οθόνη</h3><p>Για να ανοίγει σαν εφαρμογή, με ένα πάτημα.</p>'
+      +'<div class="st"><i>1</i><span>Πατήστε <span class="shr">⬆</span> '+(iosSafari?'κάτω στη μέση':'στη γραμμή διεύθυνσης')+'</span></div>'
+      +'<div class="st"><i>2</i><span>Επιλέξτε <b>«Προσθήκη στην οθόνη Αφετηρίας»</b></span></div>';
+  } else {
+    h='<h3 style="margin-top:0">Βάλτε το στην αρχική οθόνη</h3>'
+      +'<div class="st"><i>1</i><span>Πατήστε το μενού <b>⋮</b> πάνω δεξιά</span></div>'
+      +'<div class="st"><i>2</i><span>Επιλέξτε <b>«Προσθήκη στην αρχική οθόνη»</b></span></div>';
+  }
+  $("instbody").innerHTML=h+'<button type="button" class="later" onclick="laterInstall()">'+(_bip?'Όχι τώρα':'Εντάξει')+'</button>';
+  $("inst").hidden=false;
+  var ar=$("arrow"); if(ar) ar.remove();
+  $("instbody").style.marginBottom="";
+  if(iosSafari && !/iPad/.test(ua) && navigator.maxTouchPoints>0 && !(navigator.platform==="MacIntel")){
+    var d=document.createElement("div"); d.id="arrow"; d.className="arrow"; d.textContent="↓"; document.body.appendChild(d); $("instbody").style.marginBottom="64px";
+  }
+};
+window.doInstall=function(){ if(!_bip) return; _bip.prompt(); _bip.userChoice.then(function(c){ if(c&&c.outcome==="accepted"){ _bip=null; $("addhome").hidden=true; } hideInstall(); }).catch(hideInstall); };
+function hideInstall(){ $("inst").hidden=true; var ar=$("arrow"); if(ar) ar.remove(); }
+window.laterInstall=function(){ try{ localStorage.setItem("kp_portal_inst_no", String(Date.now())); }catch(e){} hideInstall(); };
+function afterFirstRender(){
+  if(standalone) return;
+  $("addhome").hidden = !canInstall() && !/Android/i.test(ua);
+  if(ios && !instSnoozed()) setTimeout(function(){ showInstall(false); }, 1200);
+}
 
 /* ---------- φόρτωση ---------- */
-var PORTAL_VERSION="2026-10-18b";
+var PORTAL_VERSION="2026-12-22a";
 var _loading=false, _lastLoad=0, _lastJson="";
 function hhmm(t){ var d=new Date(t); return ("0"+d.getHours()).slice(-2)+":"+("0"+d.getMinutes()).slice(-2); }
 function setUpd(t){ var el=$("updt"); if(el) el.textContent=t; }
@@ -354,7 +498,8 @@ function load(quiet, force){
   });
 }
 if(/[?&]demo\b/.test(location.search)){
-  render({valid:true, name:"Μαρία Παπαδοπούλου", business:"KiposPro", phone:"690 000 0000", nextVisit:new Date(Date.now()+3*864e5).toISOString().slice(0,10),
+  render({valid:true, name:"Μαρία", business:"KiposPro", phone:"690 000 0000", nextVisit:new Date(Date.now()+3*864e5).toISOString().slice(0,10),
+    balance:/paid/.test(location.search)?{total:0,items:[]}:{total:150,items:[{label:"Συντήρηση Νοεμβρίου",amt:120},{label:"Λιπάσματα",amt:30}]},
     reports:[{id:"a",date:"2026-10-12",category:"water",urgent:false,status:"done",description:"Δεν ποτίζει η ζώνη δίπλα στην πόρτα.",photos:[],after:"",reply:"Αλλάχτηκε ο σταλάκτης, όλα καλά."},
              {id:"b",date:"2026-10-16",category:"pest",urgent:true,status:"pending",description:"Άσπρα στίγματα στα φύλλα της λεμονιάς.",photos:[],after:"",reply:""}]});
   return;
@@ -362,7 +507,7 @@ if(/[?&]demo\b/.test(location.search)){
 try{ var c = JSON.parse(localStorage.getItem(CK)||"null"); if(c && c.valid){ _lastJson=JSON.stringify(c); render(c); } }catch(e){}
 load();
 
-/* Αυτόματη ανανέωση: όταν ο πελάτης γυρνάει στη σελίδα (από παρασκήνιο) και κάθε 60" όσο είναι ανοιχτή */
+/* Αυτόματη ανανέωση: όταν ο πελάτης γυρνάει στη σελίδα (από παρασκήνιο) και κάθε 15" όσο είναι ανοιχτή */
 function renderHistOnly(info){ S.info=info; renderHist(); }
 function wake(){
   if(document.visibilityState!=="visible") return;
@@ -383,7 +528,7 @@ document.addEventListener("visibilitychange", wake);
 window.addEventListener("focus", wake);
 window.addEventListener("pageshow", function(e){ if(e.persisted) load(true); else wake(); });
 window.addEventListener("online", function(){ load(true); });
-setInterval(function(){ if(document.visibilityState==="visible") load(true); }, 60000);
+setInterval(function(){ if(document.visibilityState==="visible") load(true); }, 15000);
 })();
 </script>
 </body>
