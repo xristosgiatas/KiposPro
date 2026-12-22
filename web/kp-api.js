@@ -20,13 +20,14 @@
     prosf_init:1, prosf_savePdf:1, prosf_catGet:1,
     mydata_summary:1, mydata_setExcluded:1, rem_list:1, viva_summary:1, createWorkReport:1, getStagePhotos:1, uploadStagePhoto:1, getJobPhotos:1, uploadJobPhoto:1,
     getOfferPhotos:1, uploadOfferPhoto:1, kpBackupInfo:1,
+    portal_setBal:1,
     saveDesign3D:1, loadDesign3D:1, listDesigns3D:1, deleteDesign3D:1,
     /* καταγραφή GPS: κατευθείαν, χωρίς ουρά — δεν πρέπει να καθυστερούν τον συγχρονισμό */
     pfDaySync:1, pfLiveSet:1, geocodeClients:1
   };
   var SLOW = { saveDesign3D:1, loadDesign3D:1, createWorkReport:1, mydata_summary:1, uploadStagePhoto:1, uploadOfferPhoto:1, uploadJobPhoto:1, uploadPhoto:1, uploadDocFile:1, createQuotePdf:1, createReceipt:1, sendReceiptEmail:1, loadAll:1, prosf_savePdf:1 };
 
-  var KP_VERSION = '2026-12-20a';
+  var KP_VERSION = '2026-12-22a';
   window.KP_WEB = true;
   window.KP_VERSION = KP_VERSION;
 

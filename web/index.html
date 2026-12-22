@@ -5548,6 +5548,43 @@ function pfEditSave(vid){
   try{ google.script.run.saveVisit(pfEm(),v); }catch(e){}
   document.getElementById('pf-ed').remove(); toast('Αποθηκεύτηκε'); renderPerf();
 }
+
+/* ===== ΥΠΟΛΟΙΠΟ ΣΤΟ «Ο ΚΗΠΟΣ ΜΟΥ» =====
+   Κάθε 10" υπολογίζει το υπόλοιπο κάθε πελάτη (όπως στις Οφειλές)
+   και στέλνει στον server ΜΟΝΟ όσους άλλαξαν. Ο πελάτης το βλέπει
+   στη σελίδα του σε λίγα δευτερόλεπτα. */
+var PB_MGEN=['Ιανουαρίου','Φεβρουαρίου','Μαρτίου','Απριλίου','Μαΐου','Ιουνίου','Ιουλίου','Αυγούστου','Σεπτεμβρίου','Οκτωβρίου','Νοεμβρίου','Δεκεμβρίου'];
+function pbCalc(c){
+  var rows=tdOweRows(c), items=[], tot=0, multi=rows.length>1;
+  rows.forEach(function(r){
+    var yr=r.year!==CY?' '+r.year:'';
+    var base=gPbase(c,r.month,r.year);
+    if(base) items.push(['Συντήρηση '+PB_MGEN[r.month]+yr, base]);
+    gExtras(c,r.month,r.year).forEach(function(e){
+      var v=parseFloat(e.cost||0); if(!v) return;
+      items.push([String(e.name||'Έξτρα')+(multi?' ('+tdMShort(r)+')':''), v]);
+    });
+    tot+=r.amt;
+  });
+  return {id:c.id, t:Math.round(tot*100)/100, i:items};
+}
+var _pbBusy=false;
+function pbPush(){
+  if(_pbBusy||!clients||!clients.length||navigator.onLine===false) return;
+  var em=window._kpEmail||localStorage.getItem('kipospro_email')||''; if(!em) return;
+  var sig={}; try{ sig=JSON.parse(localStorage.getItem('kp_pbal_sig')||'{}'); }catch(e){}
+  var out=[], nsig={};
+  clients.forEach(function(c){ if(!c||c.id==null) return; var b; try{ b=pbCalc(c); }catch(e){ return; } var s=JSON.stringify([b.t,b.i]); nsig[c.id]=s; if(sig[c.id]!==s) out.push(b); });
+  if(!out.length) return;
+  _pbBusy=true;
+  try{
+    google.script.run.withSuccessHandler(function(r){ _pbBusy=false; if(r&&r.success){ out.forEach(function(b){ sig[b.id]=nsig[b.id]; }); try{ localStorage.setItem('kp_pbal_sig',JSON.stringify(sig)); }catch(e){} } })
+      .withFailureHandler(function(){ _pbBusy=false; }).portal_setBal(em,out);
+  }catch(e){ _pbBusy=false; }
+}
+setTimeout(pbPush,6000);
+setInterval(pbPush,10000);
+
 /* ===== NAV ===== */
 var PAGE_TITLES={msg:'Μηνύματα σε πελάτες',perf:'Απόδοση κήπων',viva:'Viva',rem:'Υπενθυμίσεις',mydata:'myDATA',today:'Σήμερα',owed:'Οφειλές',more:'Περισσότερα',clients:'Συντηρήσεις',ekta:'Κατασκευές/Καθαρισμοί',pelat:'Πελατολόγιο',fin:'Οικονομικά',docs:'Τιμολόγια',quote:'Προσφορά',reports:'Αναφορές',supply:'Αναλώσιμα',map:'Χάρτης',plants:'Φυτά',design:'Σχέδιο Κήπου',appts:'Δουλειές',archive:'Αρχείο',detail:'Πελάτης',edet:'Έκτακτη'};
 
