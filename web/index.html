@@ -1172,12 +1172,13 @@ body.d-fs #d-row-zones .zone-btn{padding:4px 9px;font-size:11.5px}
       </div>
     </div>
     <div class="f-sum" id="fin-sum"></div>
-    <div id="fin-work"></div>
     <div class="f-view">
       <button class="f-vb on" id="fv-mov" onclick="setFinView('mov')">Κινήσεις</button>
       <button class="f-vb" id="fv-an" onclick="setFinView('an')">Ανάλυση</button>
+      <button class="f-vb" id="fv-kp" onclick="setFinView('kp')">Κέρδος</button>
     </div>
     <div id="fin-v-an" style="display:none"><div id="analysis-wrap"></div></div>
+    <div id="fin-v-kp" style="display:none"></div>
     <div id="fin-v-mov">
     <div class="type-seg">
       <button class="ts inc-on" id="ts-maint" onclick="setFT('maint')">Συντηρήσεις</button>
@@ -4410,6 +4411,7 @@ function fxCat(b){ window._fxCat=b.getAttribute('data-c'); [].forEach.call(docum
 function fxSave(){
   var amt=parseFloat(String((document.getElementById('fx-amt')||{}).value||'').replace(',','.'))||0, desc=((document.getElementById('fx-desc')||{}).value||'').trim()||window._fxCat;
   if(!amt){ alert('Γράψε ποσό'); return; }
+  if(window._fxCat!=='Εργατικά' && !fwDupOk(desc)) return;
   var obj=finObj(desc,amt,window._fxCat,(document.getElementById('fx-date')||{}).value||toLocalISO(new Date()));
   expenses.push(obj); closeM(); try{ renderExp(); renderFinSummary(); }catch(e){}
   google.script.run.withSuccessHandler(function(r){ if(r&&r.error){ finFail('έξοδο',obj,expenses,function(){ try{renderExp();renderFinSummary();}catch(e){} })({message:r.error}); return; } toast('✓ Έξοδο '+fmt(amt)+' αποθηκεύτηκε'); })
@@ -7687,7 +7689,10 @@ function setFinView(v){
   document.getElementById('fv-an').classList.toggle('on',v==='an');
   document.getElementById('fin-v-mov').style.display=v==='mov'?'block':'none';
   document.getElementById('fin-v-an').style.display=v==='an'?'block':'none';
+  var kb=document.getElementById('fv-kp'), kv=document.getElementById('fin-v-kp');
+  if(kb) kb.classList.toggle('on',v==='kp'); if(kv) kv.style.display=v==='kp'?'block':'none';
   if(v==='an') renderAnalysis();
+  if(v==='kp') renderKerdos();
 }
 
 function finTotals(){
@@ -7731,115 +7736,276 @@ function renderFinSummary(){
     +'<div class="f-sc"><div class="f-sc-l">Έξοδα</div>'
     +'<div class="f-sc-v sm'+(t.exp?' r':'')+'">'+fmt(t.exp)+'</div>'
     +'<div class="f-sc-s">'+(t.nExp?t.nExp+' καταχωρήσε'+(t.nExp===1?'η':'ις'):'κανένα έξοδο')+'</div></div>';
-  try{ renderFinWork(); }catch(e){ console.warn('finWork',e); }
+  try{ if(finView==='kp') renderKerdos(); }catch(e){ console.warn('kerdos',e); }
 }
 
-/* ===== ΓΙΑ ΤΙ ΔΟΥΛΕΥΟΥΜΕ =====
-   Λειτουργία = έξοδα που περνάς ΧΩΡΙΣ τα μεροκάματα + μερίδιο από τα πάγια.
-   Μένει = έσοδα − λειτουργία − μεροκάματα → ανά άτομο και ανά ώρα (από GPS). */
+/* ===== ΚΕΡΔΟΣ (καρτέλα στα Οικονομικά) =====
+   Λειτουργία = έξοδα ΧΩΡΙΣ μεροκάματα + μερίδιο παγίων.
+   Τα πάγια ΔΕΝ περνιούνται στα έξοδα: μοιράζονται αυτόματα σε κάθε μήνα. */
 var fixedCosts=[];
+var KP_MN=['Ιαν','Φεβ','Μαρ','Απρ','Μάι','Ιουν','Ιουλ','Αυγ','Σεπ','Οκτ','Νοε','Δεκ'];
+var KP_MAT=['Φυτά','Λιπάσματα','Φάρμακα'];
+var _kpOpenCat='';
 function fwIsWage(e){ return e.cat==='Εργατικά' || /^Μεροκάματο/.test(String(e.desc||'')); }
 function fwInPer(e, M, Y){
   var d=String(e.date||'');
   if(/^\d{4}-\d{2}/.test(d)){ var y=+d.slice(0,4), m=+d.slice(5,7)-1; return M==null ? y===Y : (y===Y&&m===M); }
+  if(e.month==null || e.month==='') return false;
   if(M==null) return Y===new Date().getFullYear();
   return parseInt(e.month)===M && Y===new Date().getFullYear();
 }
 function fwFixedYear(){ return (fixedCosts||[]).reduce(function(s,f){ var a=parseFloat(f.amt)||0; return s+(f.per==='m'?a*12:a); },0); }
 function fwPartners(){ var n=parseInt(localStorage.getItem('kp_fin_partners')||'2',10); return n>0?n:2; }
-function fwCalc(){
-  var M=finPeriod==='month'?finPerM:null, Y=finPerY, now=new Date();
-  var t=finTotals();
-  var run=0, wage=0, cats={};
-  expenses.forEach(function(e){
+function fwEsc(s){ return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;'); }
+function fwNorm(s){ return String(s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-zα-ω0-9]+/g,' ').trim(); }
+function fwIncFor(M,Y){
+  var maint=0, ekta=0, other=0;
+  var ms = M!=null ? [M] : [0,1,2,3,4,5,6,7,8,9,10,11];
+  ms.forEach(function(m){ clients.concat(window.archClients||[]).forEach(function(c){ try{ if(isPd(c,m,Y)) maint+=gP(c,m,Y); }catch(e){} }); });
+  (ektas||[]).forEach(function(e){ if(fwInPer(e,M,Y)) ekta+=parseFloat(e.amt)||0; });
+  (incomes||[]).forEach(function(e){ if(fwInPer(e,M,Y)) other+=parseFloat(e.amt)||0; });
+  return {maint:maint, ekta:ekta, other:other, total:maint+ekta+other};
+}
+function fwMonthsIn(M,Y){ var now=new Date(); if(M!=null) return 1; if(Y<now.getFullYear()) return 12; if(Y===now.getFullYear()) return now.getMonth()+1; return 0; }
+function fwCalcFor(M,Y){
+  var inc=fwIncFor(M,Y), run=0, wage=0, nWage=0, cats={}, list={};
+  (expenses||[]).forEach(function(e){
     if(!fwInPer(e,M,Y)) return;
     var a=parseFloat(e.amt)||0;
-    if(fwIsWage(e)){ wage+=a; return; }
-    run+=a; var k=e.cat||'Άλλο'; cats[k]=(cats[k]||0)+a;
+    if(fwIsWage(e)){ wage+=a; nWage++; return; }
+    run+=a; var k=e.cat||'Άλλο'; cats[k]=(cats[k]||0)+a; (list[k]=list[k]||[]).push(e);
   });
-  var months = M!=null ? 1 : (Y<now.getFullYear() ? 12 : (Y===now.getFullYear() ? now.getMonth()+1 : 0));
-  var fixed = fwFixedYear()/12*months;
-  // εργάσιμες μέρες: όσες έχουν επίσκεψη ή έκτακτη δουλειά
+  var fixed=fwFixedYear()/12*fwMonthsIn(M,Y);
   var days={}, span={};
   (visits||[]).forEach(function(v){
-    var d=String(v.date||'').slice(0,10); if(!/^\d{4}-\d{2}-\d{2}$/.test(d)) return;
-    if(!fwInPer({date:d},M,Y)) return; days[d]=1;
+    var d=String(v.date||'').slice(0,10); if(!/^\d{4}-\d{2}-\d{2}$/.test(d)||!fwInPer({date:d},M,Y)) return;
+    days[d]=1;
     var a=Number(v.arriveTs), l=Number(v.leaveTs);
-    if(a>0 && l>a){ var s=span[d]||(span[d]={a:a,l:l}); if(a<s.a) s.a=a; if(l>s.l) s.l=l; }
+    if(a>0&&l>a){ var s=span[d]||(span[d]={a:a,l:l}); if(a<s.a) s.a=a; if(l>s.l) s.l=l; }
   });
   (ektas||[]).forEach(function(e){ var d=String(e.date||'').slice(0,10); if(/^\d{4}-\d{2}-\d{2}$/.test(d)&&fwInPer({date:d},M,Y)) days[d]=1; });
-  var nDays=Object.keys(days).length;
-  var gpsDays=Object.keys(span), avgH=0;
-  if(gpsDays.length){ avgH=gpsDays.reduce(function(s,d){ return s+Math.min(14,(span[d].l-span[d].a)/3600000); },0)/gpsDays.length; }
-  var oper=run+fixed, left=t.inc-oper-wage, P=fwPartners();
-  var hours = avgH>0 ? avgH*nDays : 0;
-  return {inc:t.inc, run:run, cats:cats, fixed:fixed, wage:wage, oper:oper, left:left, per:left/P, P:P,
-    nDays:nDays, perDay:nDays?oper/nDays:0, gpsDays:gpsDays.length, avgH:avgH, hours:hours, perHour:hours>0?left/P/hours:0};
+  var nDays=Object.keys(days).length, gps=Object.keys(span), avgH=0;
+  if(gps.length) avgH=gps.reduce(function(s,d){ return s+Math.min(14,(span[d].l-span[d].a)/3600000); },0)/gps.length;
+  var oper=run+fixed, left=inc.total-oper-wage, P=fwPartners(), hours=avgH>0?avgH*nDays:0;
+  return {M:M,Y:Y,inc:inc.total,incD:inc,run:run,cats:cats,list:list,fixed:fixed,wage:wage,nWage:nWage,oper:oper,left:left,per:left/P,P:P,
+    nDays:nDays,perDay:nDays?oper/nDays:0,breakEven:nDays?(oper+wage)/nDays:0,gpsDays:gps.length,avgH:avgH,hours:hours,perHour:hours>0?left/P/hours:0};
 }
-function renderFinWork(){
-  var el=document.getElementById('fin-work'); if(!el) return;
-  var r=fwCalc(), pos=r.left>=0;
-  var lbl=finPeriod==='month'?MNF[finPerM]:String(finPerY);
-  var h='<div style="background:var(--paper);border:1px solid var(--brd);border-radius:var(--rl2);padding:1rem 1.1rem;margin-bottom:1rem">'
-    +'<div style="display:flex;align-items:center;gap:8px;margin-bottom:10px"><b style="flex:1;font-size:15px">Για τι δουλεύουμε · '+lbl+'</b>'
-    +'<button class="btn btn-sm btn-out" onclick="fwOpenFixed()">📋 Πάγια'+(fixedCosts.length?' ('+fixedCosts.length+')':'')+'</button></div>'
-    +'<div style="display:flex;flex-wrap:wrap;gap:18px;align-items:flex-end">'
-    +'<div><div style="font-size:12px;color:var(--tx2);font-weight:700">ΜΕΝΕΙ ΣΕ ΚΑΘΕΝΑΝ ('+r.P+')</div><div style="font-size:30px;font-weight:800;color:'+(pos?'var(--g)':'#9A2B2B')+'">'+fmt(Math.round(r.per))+'</div></div>'
-    +(r.perHour?'<div><div style="font-size:12px;color:var(--tx2);font-weight:700">ΑΝΑ ΩΡΑ</div><div style="font-size:22px;font-weight:800">'+fmt(Math.round(r.perHour*10)/10)+'</div></div>':'')
-    +'<div><div style="font-size:12px;color:var(--tx2);font-weight:700">ΛΕΙΤΟΥΡΓΙΑ / ΜΕΡΑ</div><div style="font-size:22px;font-weight:800">'+(r.nDays?fmt(Math.round(r.perDay)):'—')+'</div><div style="font-size:11.5px;color:var(--tx2)">χωρίς μεροκάματα · '+r.nDays+' εργάσιμες</div></div>'
+/* εργάσιμες μέρες τον χρόνο: από τους 3 τελευταίους μήνες με δουλειά, αλλιώς 22 τον μήνα */
+function fwWorkDaysYear(){
+  var now=new Date(), m=now.getMonth(), y=now.getFullYear(), got=[];
+  for(var i=0;i<6&&got.length<3;i++){ var q=m-i, qy=y; if(q<0){ q+=12; qy--; } var n=fwCalcFor(q,qy).nDays; if(n>=8) got.push(n); }
+  var avg=got.length?got.reduce(function(a,b){return a+b;},0)/got.length:22;
+  return Math.round(avg*12);
+}
+function fwPrevPer(M,Y){ return M==null ? {M:null,Y:Y-1} : (M===0?{M:11,Y:Y-1}:{M:M-1,Y:Y}); }
+function fwR(v){ return fmt(Math.round(v)); }
+function fwDelta(cur,prev){
+  if(!prev) return '';
+  var d=cur-prev, up=d>=0;
+  return '<span style="font-size:12px;font-weight:700;color:'+(up?'var(--g)':'#9A2B2B')+'">'+(up?'▲ ':'▼ ')+fwR(Math.abs(d))+'</span>';
+}
+/* ---- πάγια που πλησιάζουν ---- */
+function fwDueSoon(){
+  var now=new Date(), Y=now.getFullYear(), m=now.getMonth(), out=[];
+  (fixedCosts||[]).forEach(function(f){
+    if(f.per==='m' || f.due===''||f.due==null) return;
+    var d=parseInt(f.due,10); if(isNaN(d)) return;
+    if(String(f.paid)===String(Y)) return;
+    var diff=d-m; // μήνες μέχρι την πληρωμή
+    if(diff<=1) out.push({f:f, late:diff<0, now:diff===0});
+  });
+  return out;
+}
+function renderKerdos(){
+  var el=document.getElementById('fin-v-kp'); if(!el) return;
+  var M=finPeriod==='month'?finPerM:null, Y=finPerY;
+  var r=fwCalcFor(M,Y), pp=fwPrevPer(M,Y), pr=fwCalcFor(pp.M,pp.Y);
+  var lbl=M!=null?MNF[M]+' '+Y:String(Y), plbl=M!=null?KP_MN[pp.M]:String(pp.Y);
+  var pos=r.left>=0, card='background:var(--paper);border:1px solid var(--brd);border-radius:var(--rl2);padding:1rem 1.1rem;margin-bottom:1rem';
+  var sec=function(t,extra){ return '<div style="display:flex;align-items:center;gap:8px;margin-bottom:10px"><b style="flex:1;font-size:15px">'+t+'</b>'+(extra||'')+'</div>'; };
+  var lab=function(t){ return '<div style="font-size:11.5px;color:var(--tx2);font-weight:800;letter-spacing:.03em">'+t+'</div>'; };
+  var h='';
+
+  /* υπενθυμίσεις παγίων */
+  var due=fwDueSoon();
+  if(due.length){
+    h+='<div style="'+card+';background:#FFF6EC;border-color:#EBD3B8">';
+    due.forEach(function(x){
+      h+='<div style="display:flex;align-items:center;gap:10px;padding:4px 0"><span style="flex:1;font-weight:700;color:#7A3E12">'+(x.late?'⚠️ Δεν σημειώθηκε: ':(x.now?'🔔 Αυτόν τον μήνα: ':'🔔 Τον επόμενο μήνα: '))+fwEsc(x.f.name)+' · '+fwR(x.f.amt)+'</span>'
+        +'<button class="btn btn-sm" onclick="fwMarkPaid(\''+fwEsc(x.f.id)+'\')">✓ Πληρώθηκε</button></div>';
+    });
+    h+='<div style="font-size:11.5px;color:#8A5A2B;margin-top:4px">Δεν χρειάζεται να το περάσεις στα έξοδα: μετράει ήδη στα πάγια.</div></div>';
+  }
+
+  /* 1 · εικόνα */
+  h+='<div style="'+card+'">'+sec('Για τι δουλεύουμε · '+lbl)
+    +'<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:14px">'
+    +'<div>'+lab('ΜΕΝΕΙ ΣΕ ΚΑΘΕΝΑΝ ('+r.P+')')+'<div style="font-size:30px;font-weight:800;color:'+(pos?'var(--g)':'#9A2B2B')+'">'+fwR(r.per)+'</div>'+fwDelta(r.per,pr.inc?pr.per:0)+(pr.inc?' <span style="font-size:11.5px;color:var(--tx2)">από '+plbl+'</span>':'')+'</div>'
+    +'<div>'+lab('ΑΝΑ ΩΡΑ')+'<div style="font-size:24px;font-weight:800">'+(r.perHour?fmt(Math.round(r.perHour*10)/10):'—')+'</div><div style="font-size:11.5px;color:var(--tx2)">'+(r.gpsDays?'~'+r.avgH.toFixed(1).replace('.',',')+' ώρες/μέρα (GPS)':'χωρίς ώρες GPS')+'</div></div>'
+    +'<div>'+lab('ΛΕΙΤΟΥΡΓΙΑ / ΜΕΡΑ')+'<div style="font-size:24px;font-weight:800">'+(r.nDays?fwR(r.perDay):'—')+'</div><div style="font-size:11.5px;color:var(--tx2)">χωρίς μεροκάματα · '+r.nDays+' εργάσιμες</div></div>'
+    +'<div>'+lab('ΝΕΚΡΟ ΣΗΜΕΙΟ')+'<div style="font-size:24px;font-weight:800">'+(r.nDays?fwR(r.breakEven):'—')+'</div><div style="font-size:11.5px;color:var(--tx2)">τόσα τη μέρα για να μη χάνετε</div></div>'
     +'</div>'
-    +'<div style="margin-top:12px;border-top:1px solid var(--brd);padding-top:8px;font-size:13.5px">'
-    +fwRow('Έσοδα',r.inc,'var(--g)')
-    +fwRow('Έξοδα (χωρίς μεροκάματα)',-r.run)
-    +fwRow('Πάγια'+(fixedCosts.length?'':' · <a href="#" onclick="fwOpenFixed();return false" style="color:var(--g)">πρόσθεσε</a>'),-r.fixed)
-    +fwRow('Μεροκάματα',-r.wage)
-    +'<div style="display:flex;justify-content:space-between;padding:6px 0 0;font-weight:800;font-size:14.5px"><span>Μένει συνολικά</span><span style="color:'+(pos?'var(--g)':'#9A2B2B')+'">'+fmt(Math.round(r.left))+'</span></div>'
-    +'</div>'
-    +'<div style="font-size:11.5px;color:var(--tx2);margin-top:6px">Πριν τον φόρο.'+(r.perHour?' Ώρες από '+r.gpsDays+' μέρ'+(r.gpsDays===1?'α':'ες')+' με GPS (~'+r.avgH.toFixed(1).replace('.',',')+' ώρες/μέρα).':' Η «ανά ώρα» θα φανεί όταν υπάρξουν μέρες με GPS.')+' <a href="#" onclick="fwSetPartners();return false" style="color:var(--g)">Άτομα: '+r.P+'</a></div>'
-    +'</div>';
+    +'<div style="font-size:11.5px;color:var(--tx2);margin-top:10px">Πριν τον φόρο. <a href="#" onclick="fwSetPartners();return false" style="color:var(--g)">Άτομα: '+r.P+'</a></div></div>';
+
+  /* 2 · πού πήγαν τα λεφτά */
+  var mat=0; KP_MAT.forEach(function(k){ mat+=r.cats[k]||0; });
+  var segs=[['Καύσιμα',r.cats['Καύσιμα']||0,'#BA7517'],['Εξοπλισμός',r.cats['Εξοπλισμός']||0,'#3C6A88'],['Υλικά',mat,'#3B6D11'],
+    ['Άλλα έξοδα',r.run-(r.cats['Καύσιμα']||0)-(r.cats['Εξοπλισμός']||0)-mat,'#8A8272'],['Πάγια',r.fixed,'#6B4E9B'],['Μεροκάματα',r.wage,'#993556'],['Μένει',Math.max(0,r.left),'#2F6B4F']]
+    .filter(function(s){ return s[1]>0.5; });
+  var base=Math.max(r.inc, r.oper+r.wage)||1;
+  h+='<div style="'+card+'">'+sec('Πού πήγαν τα λεφτά','<span style="font-size:13px;color:var(--tx2)">έσοδα '+fwR(r.inc)+'</span>');
+  if(!segs.length) h+='<div class="empty">Δεν υπάρχουν κινήσεις.</div>';
+  else{
+    h+='<div style="display:flex;height:26px;border-radius:8px;overflow:hidden;background:#EEE">'+segs.map(function(s){ return '<div title="'+s[0]+'" style="width:'+(s[1]/base*100)+'%;background:'+s[2]+'"></div>'; }).join('')+'</div>'
+      +'<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:6px 14px;margin-top:10px;font-size:13px">'
+      +segs.map(function(s){ return '<div style="display:flex;align-items:center;gap:6px"><span style="width:10px;height:10px;border-radius:3px;background:'+s[2]+';flex-shrink:0"></span><span style="flex:1;color:var(--tx2)">'+s[0]+'</span><b>'+fwR(s[1])+'</b><span style="color:var(--tx2);font-size:11.5px;width:34px;text-align:right">'+Math.round(s[1]/(r.inc||base)*100)+'%</span></div>'; }).join('')+'</div>';
+    if(r.left<0) h+='<div style="margin-top:8px;font-weight:700;color:#9A2B2B">Τα έξοδα ξεπέρασαν τα έσοδα κατά '+fwR(-r.left)+'.</div>';
+  }
+  h+='</div>';
+
+  /* 3 · έξοδα αναλυτικά */
+  var avg={};
+  if(M!=null){ for(var i=1;i<=3;i++){ var q=M-i, qy=Y; if(q<0){ q+=12; qy--; } var pc=fwCalcFor(q,qy); Object.keys(pc.cats).forEach(function(k){ avg[k]=(avg[k]||0)+pc.cats[k]/3; }); } }
+  else { Object.keys(pr.cats).forEach(function(k){ avg[k]=pr.cats[k]; }); }
+  var ck=Object.keys(r.cats).sort(function(a,b){ return r.cats[b]-r.cats[a]; });
+  h+='<div style="'+card+'">'+sec('Έξοδα (χωρίς μεροκάματα)','<b>'+fwR(r.run)+'</b>');
+  if(!ck.length) h+='<div class="empty">Κανένα έξοδο '+(M!=null?'αυτόν τον μήνα':'αυτή τη χρονιά')+'.</div>';
+  ck.forEach(function(k){
+    var v=r.cats[k], a=avg[k]||0, pct=a?Math.round((v-a)/a*100):null, open=_kpOpenCat===k;
+    h+='<div style="border-top:1px solid var(--brd)"><button onclick="_kpOpenCat=(_kpOpenCat===\''+fwEsc(k)+'\'?\'\':\''+fwEsc(k)+'\');renderKerdos()" style="display:flex;align-items:center;gap:8px;width:100%;padding:10px 0;border:0;background:none;font:inherit;cursor:pointer;text-align:left">'
+      +'<span style="width:10px;height:10px;border-radius:3px;background:'+((typeof CC!=='undefined'&&CC[k])||'#8A8272')+'"></span>'
+      +'<span style="flex:1;font-weight:700">'+fwEsc(k)+' <span style="font-weight:500;color:var(--tx2);font-size:12px">· '+Math.round(v/(r.run||1)*100)+'%</span></span>'
+      +(pct!==null&&Math.abs(pct)>=5?'<span style="font-size:12px;font-weight:700;color:'+(pct>0?'#9A2B2B':'var(--g)')+'">'+(pct>0?'▲ ':'▼ ')+Math.abs(pct)+'% από μ.ό.</span>':'')
+      +'<b style="min-width:64px;text-align:right">'+fwR(v)+'</b><span style="color:var(--tx2)">'+(open?'▴':'▾')+'</span></button>';
+    if(open){
+      h+='<div style="padding:0 0 10px 18px">'+(r.list[k]||[]).slice().sort(function(a,b){ return String(b.date||'').localeCompare(String(a.date||'')); }).map(function(e){
+        return '<div style="display:flex;gap:8px;padding:4px 0;font-size:13px"><span style="color:var(--tx2);width:46px">'+(e.date?String(e.date).slice(8,10)+'/'+String(e.date).slice(5,7):'')+'</span><span style="flex:1">'+fwEsc(e.desc||'')+'</span><b>'+fmt(parseFloat(e.amt)||0)+'</b></div>';
+      }).join('')+'</div>';
+    }
+    h+='</div>';
+  });
+  h+='<div style="font-size:11.5px;color:var(--tx2);margin-top:6px">Σύγκριση με τον μέσο όρο '+(M!=null?'των 3 προηγούμενων μηνών':'της προηγούμενης χρονιάς')+'.</div></div>';
+
+  /* 4 · πάγια */
+  var fy=fwFixedYear(), wd=fwWorkDaysYear();
+  h+='<div style="'+card+'">'+sec('Πάγια','<button class="btn btn-sm" onclick="fwEditFixed()">+ Νέο</button>');
+  if(!fixedCosts.length) h+='<div class="empty" style="padding:10px 0">Γράψε ό,τι πληρώνετε τακτικά: ασφάλειες, λογιστή, ΕΦΚΑ, τέλη, τηλέφωνα, συνδρομές.</div>';
+  else{
+    h+='<div style="display:grid;grid-template-columns:1fr auto auto auto;gap:4px 14px;font-size:13px;align-items:center">'
+      +'<span></span><span style="color:var(--tx2);font-size:11.5px;text-align:right">χρόνο</span><span style="color:var(--tx2);font-size:11.5px;text-align:right">μήνα</span><span style="color:var(--tx2);font-size:11.5px;text-align:right">μέρα</span>';
+    fixedCosts.slice().sort(function(a,b){ return (b.per==='m'?b.amt*12:b.amt)-(a.per==='m'?a.amt*12:a.amt); }).forEach(function(f){
+      var y=f.per==='m'?f.amt*12:f.amt, dueTxt='';
+      if(f.per!=='m' && f.due!==''&&f.due!=null&&!isNaN(parseInt(f.due,10))) dueTxt=' · '+KP_MN[parseInt(f.due,10)]+(String(f.paid)===String(new Date().getFullYear())?' ✓':'');
+      h+='<a href="#" onclick="fwEditFixed(\''+fwEsc(f.id)+'\');return false" style="color:inherit;text-decoration:none;font-weight:700;padding:5px 0">'+fwEsc(f.name)+'<span style="font-weight:500;color:var(--tx2);font-size:12px">'+dueTxt+'</span></a>'
+        +'<span style="text-align:right">'+fwR(y)+'</span><span style="text-align:right">'+fwR(y/12)+'</span><span style="text-align:right;color:var(--tx2)">'+fmt(Math.round(y/wd*10)/10)+'</span>';
+    });
+    h+='<b style="border-top:1px solid var(--brd);padding-top:6px">Σύνολο</b><b style="text-align:right;border-top:1px solid var(--brd);padding-top:6px">'+fwR(fy)+'</b><b style="text-align:right;border-top:1px solid var(--brd);padding-top:6px">'+fwR(fy/12)+'</b><b style="text-align:right;border-top:1px solid var(--brd);padding-top:6px">'+fmt(Math.round(fy/wd*10)/10)+'</b></div>'
+      +'<div style="font-size:11.5px;color:var(--tx2);margin-top:6px">«Μέρα» = ανά εργάσιμη (~'+wd+' τον χρόνο). Πάτα ένα πάγιο για αλλαγή. Τα πάγια δεν τα περνάς στα έξοδα.</div>';
+  }
+  h+='</div>';
+
+  /* 5 · όλη η χρονιά */
+  var now=new Date(), last=Y<now.getFullYear()?11:(Y===now.getFullYear()?now.getMonth():-1), yr=[], mx=1;
+  for(var m=0;m<=last;m++){ var c=fwCalcFor(m,Y); if(!(c.inc>0||c.run>0||c.wage>0)) continue; yr.push(c); mx=Math.max(mx,Math.abs(c.left)); }
+  h+='<div style="'+card+'">'+sec('Η χρονιά '+Y+' · καθαρό ανά μήνα');
+  if(!yr.length) h+='<div class="empty">—</div>';
+  else{
+    var tot=yr.reduce(function(s,c){ return s+c.left; },0);
+    h+='<div style="display:flex;align-items:flex-end;gap:4px;height:140px;border-bottom:1px solid var(--brd);padding-top:16px">'
+      +yr.map(function(c){ var hgt=Math.max(3,Math.abs(c.left)/mx*110), neg=c.left<0, sel=M===c.M;
+        return '<div style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%" title="'+MNF[c.M]+': '+fwR(c.left)+'">'
+          +'<div style="font-size:10px;font-weight:700;color:'+(neg?'#9A2B2B':'var(--tx2)')+';white-space:nowrap">'+(Math.abs(c.left)>=1000?(Math.round(c.left/100)/10).toString().replace('.',',')+'k':Math.round(c.left))+'</div>'
+          +'<div style="width:100%;max-width:34px;height:'+hgt+'px;border-radius:5px 5px 0 0;background:'+(neg?'#C9786F':'var(--g)')+';opacity:'+(M==null||sel?1:.45)+'"></div></div>'; }).join('')+'</div>'
+      +'<div style="display:flex;gap:4px;margin-top:4px">'+yr.map(function(c){ return '<div style="flex:1;text-align:center;font-size:10.5px;color:var(--tx2)">'+KP_MN[c.M]+'</div>'; }).join('')+'</div>'
+      +'<div style="display:flex;justify-content:space-between;margin-top:10px;font-size:13.5px"><span style="color:var(--tx2)">Σύνολο χρονιάς</span><b>'+fwR(tot)+' · '+fwR(tot/fwPartners())+' ο καθένας</b></div>'
+      +'<div style="display:flex;justify-content:space-between;font-size:13.5px"><span style="color:var(--tx2)">Μέσος όρος μήνα</span><b>'+fwR(tot/yr.length)+'</b></div>';
+  }
+  h+='</div>';
+
+  /* 6 · υπάλληλος */
+  var cmap={}; clients.concat(window.archClients||[]).forEach(function(c){ cmap[String(c.id)]=c; });
+  var dd={};
+  (visits||[]).forEach(function(v){
+    var d=String(v.date||'').slice(0,10); if(!fwInPer({date:d},M,Y)) return;
+    var c=cmap[String(v.clientId)], o=dd[d]||(dd[d]={rev:0,ppl:0});
+    if(c){ try{ o.rev+=pfRevPerVisit(c); }catch(e){} }
+    var p=parseInt(v.people,10); if(p>o.ppl) o.ppl=p;
+  });
+  var g3={n:0,rev:0}, g2={n:0,rev:0};
+  Object.keys(dd).forEach(function(d){ var o=dd[d]; if(o.ppl>=3){ g3.n++; g3.rev+=o.rev; } else if(o.ppl>0){ g2.n++; g2.rev+=o.rev; } });
+  h+='<div style="'+card+'">'+sec('Υπάλληλος · αξίζει;');
+  h+='<div style="display:flex;flex-wrap:wrap;gap:18px;font-size:13.5px"><div>'+lab('ΜΕΡΕΣ')+'<b style="font-size:20px">'+r.nWage+'</b></div><div>'+lab('ΠΛΗΡΩΘΗΚΕ')+'<b style="font-size:20px">'+fwR(r.wage)+'</b></div>'
+    +(r.nWage?'<div>'+lab('ΑΝΑ ΜΕΡΑ')+'<b style="font-size:20px">'+fwR(r.wage/r.nWage)+'</b></div>':'')+'</div>';
+  if(g3.n&&g2.n){
+    var a3=g3.rev/g3.n, a2=g2.rev/g2.n, diff=a3-a2, cost=r.nWage?r.wage/r.nWage:numOr(localStorage.getItem('kp_pf_wday'),50);
+    h+='<div style="margin-top:10px;font-size:13.5px;line-height:1.6">Μέρες με 3 άτομα: <b>'+fwR(a3)+'</b> δουλειά/μέρα ('+g3.n+' μέρες)<br>Μέρες με 2 άτομα: <b>'+fwR(a2)+'</b> δουλειά/μέρα ('+g2.n+' μέρες)</div>'
+      +'<div style="margin-top:8px;padding:10px 12px;border-radius:10px;font-weight:700;background:'+(diff>cost?'var(--gl)':'#F8E9DE')+';color:'+(diff>cost?'#1F4C37':'#7A3E12')+'">'
+      +(diff>cost?'✓ Φέρνει +'+fwR(diff)+'/μέρα και κοστίζει '+fwR(cost)+' → αξίζει (+'+fwR(diff-cost)+')':'Φέρνει '+(diff>=0?'+':'')+fwR(diff)+'/μέρα αλλά κοστίζει '+fwR(cost)+' → '+(diff>0?'σχεδόν βγαίνει ίσα':'δεν βγαίνει'))+'</div>';
+  } else h+='<div style="font-size:12.5px;color:var(--tx2);margin-top:8px">Η σύγκριση «2 ή 3 άτομα» θα φανεί όταν υπάρχουν μέρες και με τα δύο (από τις επισκέψεις με GPS και το «Άτομα σήμερα»).</div>';
+  h+='</div>';
+
+  /* 7 · υλικά */
+  var charged=0, ms=M!=null?[M]:[0,1,2,3,4,5,6,7,8,9,10,11];
+  ms.forEach(function(m){ clients.concat(window.archClients||[]).forEach(function(c){ try{ charged+=gExtT(c,m,Y); }catch(e){} }); });
+  var md=charged-mat;
+  h+='<div style="'+card+'">'+sec('Υλικά · βγάζουν κάτι;')
+    +'<div style="font-size:13.5px;line-height:1.7"><div style="display:flex;justify-content:space-between"><span style="color:var(--tx2)">Αγοράσατε (φυτά, λιπάσματα, φάρμακα)</span><b>'+fwR(mat)+'</b></div>'
+    +'<div style="display:flex;justify-content:space-between"><span style="color:var(--tx2)">Χρεώσατε στους πελάτες (έξτρα στις συντηρήσεις)</span><b>'+fwR(charged)+'</b></div>'
+    +'<div style="display:flex;justify-content:space-between;border-top:1px solid var(--brd);margin-top:4px;padding-top:4px"><b>Διαφορά</b><b style="color:'+(md>=0?'var(--g)':'#9A2B2B')+'">'+(md>=0?'+':'−')+fwR(Math.abs(md))+'</b></div></div>'
+    +'<div style="font-size:11.5px;color:var(--tx2);margin-top:6px">Υλικά για έκτακτες δουλειές περιλαμβάνονται στην τιμή της δουλειάς, οπότε εδώ μπορεί να φαίνεται αρνητικό.</div></div>';
+
   el.innerHTML=h;
 }
-function fwRow(l,v,col){ return '<div style="display:flex;justify-content:space-between;padding:3px 0"><span style="color:var(--tx2)">'+l+'</span><span style="font-weight:700'+(col?';color:'+col:'')+'">'+(v<0?'− ':'')+fmt(Math.round(Math.abs(v)))+'</span></div>'; }
 function fwSetPartners(){
   var n=prompt('Πόσοι μοιράζεστε τα κέρδη;', String(fwPartners())); if(n==null) return;
-  n=parseInt(n,10); if(!(n>0)) return; try{ localStorage.setItem('kp_fin_partners',String(n)); }catch(e){} renderFinWork();
+  n=parseInt(n,10); if(!(n>0)) return; try{ localStorage.setItem('kp_fin_partners',String(n)); }catch(e){} renderKerdos();
 }
-function fwEsc(s){ return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;'); }
-function fwOpenFixed(){
-  var yr=fwFixedYear();
-  var list=(fixedCosts||[]).slice().sort(function(a,b){ return String(a.name).localeCompare(String(b.name),'el'); }).map(function(f){
-    return '<div style="display:flex;align-items:center;gap:8px;padding:9px 0;border-bottom:1px solid var(--brd)">'
-      +'<span style="flex:1;font-weight:600">'+fwEsc(f.name)+'</span>'
-      +'<span style="font-weight:700">'+fmt(parseFloat(f.amt)||0)+'</span><span style="font-size:12px;color:var(--tx2);width:62px">'+(f.per==='m'?'/μήνα':'/χρόνο')+'</span>'
-      +'<button class="btn btn-sm btn-out" onclick="fwDelFixed(\''+fwEsc(f.id)+'\')" aria-label="Διαγραφή">✕</button></div>';
-  }).join('');
-  var body='<div style="font-size:13px;color:var(--tx2);margin-bottom:8px">Ό,τι πληρώνετε τακτικά: ασφάλειες, λογιστής, ΕΦΚΑ, τέλη, τηλέφωνα, συνδρομές…</div>'
-    +(list||'<div class="empty" style="padding:14px 0">Δεν υπάρχουν ακόμα πάγια.</div>')
-    +'<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:12px">'
-    +'<input id="fx-name" placeholder="π.χ. Λογιστής" style="height:44px;padding:0 10px;border:1px solid var(--brd);border-radius:10px;font:inherit;font-size:15px;background:#fff;flex:2;min-width:140px">'
-    +'<input id="fx-amt" type="number" inputmode="decimal" placeholder="€" style="height:44px;padding:0 10px;border:1px solid var(--brd);border-radius:10px;font:inherit;font-size:15px;background:#fff;flex:1;min-width:80px">'
-    +'<select id="fx-per" style="height:44px;padding:0 10px;border:1px solid var(--brd);border-radius:10px;font:inherit;font-size:15px;background:#fff;flex:1;min-width:100px"><option value="y">τον χρόνο</option><option value="m">τον μήνα</option></select>'
-    +'<button class="btn" style="height:44px" onclick="fwAddFixed()">+ Προσθήκη</button></div>'
-    +'<div id="fx-err" style="color:#9A2B2B;font-size:13px;margin-top:6px"></div>'
-    +'<div style="margin-top:12px;font-size:13.5px;font-weight:700">Σύνολο: '+fmt(Math.round(yr))+' τον χρόνο · '+fmt(Math.round(yr/12))+' τον μήνα</div>';
-  openM('Πάγια έτους', body, '<button class="btn btn-out" onclick="closeM()">Κλείσιμο</button>');
-  setTimeout(function(){ var i=document.getElementById('fx-name'); if(i) i.focus(); },50);
-}
-function fwAddFixed(){
-  var n=(document.getElementById('fx-name').value||'').trim(), a=parseFloat(String(document.getElementById('fx-amt').value||'').replace(',','.')), p=document.getElementById('fx-per').value;
-  if(!n||!(a>0)){ document.getElementById('fx-err').textContent='Γράψε όνομα και ποσό.'; return; }
-  var f={id:'fx'+Date.now(), name:n, amt:a, per:p};
-  fixedCosts.push(f); fwOpenFixed(); renderFinWork();
+function fwSaveFixedRemote(f){
   var em=window._kpEmail||localStorage.getItem('kipospro_email')||'';
-  google.script.run.withSuccessHandler(function(r){ if(r&&r.success===false) toast('Δεν αποθηκεύτηκε: '+(r.error||'')); else toast('✓ Πάγιο αποθηκεύτηκε'); })
-    .withFailureHandler(function(e){ toast('Δεν αποθηκεύτηκε το πάγιο'); }).saveFixed(em,f);
+  google.script.run.withSuccessHandler(function(r){ if(r&&r.success===false) toast('Δεν αποθηκεύτηκε: '+(r.error||'')); })
+    .withFailureHandler(function(){ toast('Δεν αποθηκεύτηκε το πάγιο'); }).saveFixed(em,f);
+}
+function fwEditFixed(id){
+  var f=id?fixedCosts.find(function(x){return String(x.id)===String(id);}):null;
+  f=f||{id:'',name:'',amt:'',per:'y',due:'',paid:''};
+  var st='width:100%;height:46px;padding:0 12px;border:1px solid var(--brd);border-radius:10px;font:inherit;font-size:15px;background:#fff';
+  var body='<div class="frm"><label>Τι είναι</label><input id="fc-name" value="'+fwEsc(f.name)+'" placeholder="π.χ. Ασφάλεια αυτοκινήτου" style="'+st+'"></div>'
+    +'<div class="f2"><div class="frm"><label>Ποσό (€)</label><input id="fc-amt" type="number" inputmode="decimal" value="'+fwEsc(f.amt)+'" style="'+st+'"></div>'
+    +'<div class="frm"><label>Κάθε πότε</label><select id="fc-per" onchange="document.getElementById(\'fc-duew\').style.display=this.value===\'m\'?\'none\':\'\'" style="'+st+'"><option value="y"'+(f.per!=='m'?' selected':'')+'>τον χρόνο</option><option value="m"'+(f.per==='m'?' selected':'')+'>τον μήνα</option></select></div></div>'
+    +'<div class="frm" id="fc-duew" style="'+(f.per==='m'?'display:none':'')+'"><label>Πότε πληρώνεται (για υπενθύμιση)</label><select id="fc-due" style="'+st+'"><option value="">— δεν θέλω υπενθύμιση —</option>'
+    +MNF.map(function(n,i){ return '<option value="'+i+'"'+(String(f.due)===String(i)?' selected':'')+'>'+n+'</option>'; }).join('')+'</select></div>'
+    +'<div id="fc-err" style="color:#9A2B2B;font-size:13px"></div>'
+    +'<div style="font-size:12px;color:var(--tx2);margin-top:6px">Ό,τι είναι εδώ δεν το περνάς στα έξοδα: μοιράζεται αυτόματα σε κάθε μήνα.</div>';
+  openM(id?'Πάγιο':'Νέο πάγιο', body,
+    (id?'<button class="btn btn-out btn-sm" style="color:#9A2B2B;margin-right:auto" onclick="fwDelFixed(\''+fwEsc(id)+'\')">Διαγραφή</button>':'')
+    +'<button class="btn btn-out btn-sm" onclick="closeM()">Άκυρο</button><button class="btn" onclick="fwSaveFixed(\''+fwEsc(id||'')+'\')">Αποθήκευση</button>');
+  if(!id) setTimeout(function(){ var i=document.getElementById('fc-name'); if(i) i.focus(); },80);
+}
+function fwSaveFixed(id){
+  var n=(document.getElementById('fc-name').value||'').trim(), a=parseFloat(String(document.getElementById('fc-amt').value||'').replace(',','.')), p=document.getElementById('fc-per').value, d=document.getElementById('fc-due').value;
+  if(!n||!(a>0)){ document.getElementById('fc-err').textContent='Γράψε τι είναι και το ποσό.'; return; }
+  var f=id?fixedCosts.find(function(x){return String(x.id)===String(id);}):null;
+  if(!f){ f={id:'fx'+Date.now(), paid:''}; fixedCosts.push(f); }
+  f.name=n; f.amt=a; f.per=p; f.due=p==='m'?'':d;
+  closeM(); renderKerdos(); fwSaveFixedRemote(f); toast('✓ Πάγιο αποθηκεύτηκε');
 }
 function fwDelFixed(id){
   var f=fixedCosts.find(function(x){return String(x.id)===String(id);}); if(!f) return;
   if(!confirm('Διαγραφή «'+f.name+'»;')) return;
-  fixedCosts=fixedCosts.filter(function(x){return String(x.id)!==String(id);}); fwOpenFixed(); renderFinWork();
+  fixedCosts=fixedCosts.filter(function(x){return String(x.id)!==String(id);}); closeM(); renderKerdos();
   var em=window._kpEmail||localStorage.getItem('kipospro_email')||'';
   google.script.run.withSuccessHandler(function(){}).withFailureHandler(function(){ toast('Δεν διαγράφηκε στον server'); }).deleteFixed(em,id);
+}
+function fwMarkPaid(id){
+  var f=fixedCosts.find(function(x){return String(x.id)===String(id);}); if(!f) return;
+  f.paid=String(new Date().getFullYear()); renderKerdos(); fwSaveFixedRemote(f); toast('✓ '+f.name+': πληρώθηκε');
+}
+/* έξοδο με όνομα παγίου → ερώτηση, για να μη μετρηθεί δύο φορές */
+function fwDupOk(desc){
+  var d=' '+fwNorm(desc)+' ';
+  var hit=(fixedCosts||[]).find(function(f){ var n=fwNorm(f.name).split(' ')[0]; return n.length>=4 && d.indexOf(' '+n)>=0; });
+  if(!hit) return true;
+  return confirm('Το «'+hit.name+'» είναι ήδη στα Πάγια και μετράει αυτόματα.\n\nΑν το περάσεις και εδώ θα μετρηθεί δύο φορές.\n\nΘέλεις σίγουρα να το περάσεις ως έξοδο;');
 }
 
 /* ===== FIN ===== */
@@ -8104,6 +8270,7 @@ function addExp(){
   var desc=document.getElementById('e-desc').value.trim();
   var amt=parseFloat(document.getElementById('e-amt').value)||0;
   if(!desc||!amt){alert('Συμπλήρωσε περιγραφή και ποσό');return;}
+  if(document.getElementById('e-cat').value!=='Εργατικά' && !fwDupOk(desc)) return;
   var obj=finObj(desc,amt,document.getElementById('e-cat').value,document.getElementById('e-date').value);
   expenses.push(obj);
   renderExp(); renderFinSummary();
