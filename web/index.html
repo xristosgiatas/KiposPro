@@ -7763,10 +7763,10 @@ function fwIncFor(M,Y){
   var ms = M!=null ? [M] : [0,1,2,3,4,5,6,7,8,9,10,11];
   ms.forEach(function(m){ clients.concat(window.archClients||[]).forEach(function(c){ try{ if(isPd(c,m,Y)) maint+=gP(c,m,Y); }catch(e){} }); });
   /* έκτακτες: το «amt» είναι ήδη μείον μεροκάματο & υλικά — παίρνουμε το μικτό, αλλιώς το μεροκάματο μετριέται δύο φορές */
-  var emat=0;
-  (ektas||[]).forEach(function(e){ if(!fwInPer(e,M,Y)) return; var g=parseFloat(e.gross); if(g>0){ ekta+=g; emat+=parseFloat(e.mat)||0; } else ekta+=parseFloat(e.amt)||0; });
+  var emat=0, ewage=0;
+  (ektas||[]).forEach(function(e){ if(!fwInPer(e,M,Y)) return; var g=parseFloat(e.gross); if(g>0){ ekta+=g; emat+=parseFloat(e.mat)||0; ewage+=parseFloat(e.wage)||0; } else ekta+=parseFloat(e.amt)||0; });
   (incomes||[]).forEach(function(e){ if(fwInPer(e,M,Y)) other+=parseFloat(e.amt)||0; });
-  return {maint:maint, ekta:ekta, other:other, emat:emat, total:maint+ekta+other};
+  return {maint:maint, ekta:ekta, other:other, emat:emat, ewage:ewage, total:maint+ekta+other};
 }
 function fwMonthsIn(M,Y){ var now=new Date(); if(M!=null) return 1; if(Y<now.getFullYear()) return 12; if(Y===now.getFullYear()) return now.getMonth()+1; return 0; }
 function fwCalcFor(M,Y){
@@ -7781,10 +7781,10 @@ function fwCalcFor(M,Y){
   var fixed=fwFixedYear()/12*fwMonthsIn(M,Y);
   /* ώρες: ΜΟΝΟ επισκέψεις με ώρες από GPS (όχι χειροκίνητες).
      Μια μέρα μετράει αν το GPS έπιασε τουλάχιστον τα 2/3 των κήπων της. */
-  var days={}, span={}, tot={};
+  var days={}, span={}, tot={}, mdays={};
   (visits||[]).forEach(function(v){
     var d=String(v.date||'').slice(0,10); if(!/^\d{4}-\d{2}-\d{2}$/.test(d)||!fwInPer({date:d},M,Y)) return;
-    days[d]=1; tot[d]=(tot[d]||0)+1;
+    days[d]=1; mdays[d]=1; tot[d]=(tot[d]||0)+1;
     var a=Number(v.arriveTs), l=Number(v.leaveTs);
     if(v.src==='gps' && a>0 && l>a){ var s=span[d]||(span[d]={a:a,l:l,n:0,w:0}); if(a<s.a) s.a=a; if(l>s.l) s.l=l; s.n++;
       s.w+=Math.max(0,(l-a)/3600000-(parseFloat(v.errandMin)||0)/60); }
@@ -7796,12 +7796,16 @@ function fwCalcFor(M,Y){
   var avgW=0;
   if(gps.length){ avgH=gps.reduce(function(s,d){ return s+Math.min(14,(span[d].l-span[d].a)/3600000); },0)/gps.length;
     avgW=gps.reduce(function(s,d){ return s+Math.min(14,span[d].w); },0)/gps.length; }
-  var manH=fwManHours(), gpsH=avgH;
-  if(manH>0) avgH=manH;
-  var oper=run+fixed, left=inc.total-oper-wage, P=fwPartners(), hours=avgH>0?avgH*nDays:0;
+  var oper=run+fixed, left=inc.total-oper-wage, P=fwPartners();
+  /* ΑΠΟ ΣΥΝΤΗΡΗΣΕΙΣ: έσοδα συντηρήσεων − μερίδιο κοινών εξόδων (ανάλογα με τα έσοδα) − μεροκάματα συντηρήσεων.
+     Υλικά & μεροκάματα των έκτακτων πάνε μόνο στις έκτακτες. */
+  var share=inc.total>0?inc.maint/inc.total:1, shared=(run-inc.emat)+fixed;
+  var mWage=Math.max(0,wage-inc.ewage), mLeft=inc.maint-shared*share-mWage, mPer=mLeft/P;
+  var mDays=Object.keys(mdays).length, mHours=avgH>0?avgH*mDays:0, mHoursW=avgW>0?avgW*mDays:0;
   return {M:M,Y:Y,inc:inc.total,incD:inc,run:run,cats:cats,list:list,fixed:fixed,wage:wage,nWage:nWage,oper:oper,left:left,per:left/P,P:P,
-    nDays:nDays,perDay:nDays?oper/nDays:0,breakEven:nDays?(oper+wage)/nDays:0,gpsDays:gps.length,avgH:avgH,gpsH:gpsH,manH:manH,hours:hours,perHour:hours>0?left/P/hours:0,
-    avgW:avgW, perHourW:(avgW>0&&nDays)?left/P/(avgW*nDays):0,
+    nDays:nDays,perDay:nDays?oper/nDays:0,breakEven:nDays?(oper+wage)/nDays:0,gpsDays:gps.length,avgH:avgH,gpsH:avgH,avgW:avgW,
+    maint:inc.maint, share:share, mShared:shared*share, mWage:mWage, mLeft:mLeft, mPer:mPer, mDays:mDays, mHours:mHours,
+    perHourM:mHours>0?mPer/mHours:0, perHourMW:mHoursW>0?mPer/mHoursW:0,
     gpsList:allGps};
 }
 /* εργάσιμες μέρες τον χρόνο: από τους 3 τελευταίους μήνες με δουλειά, αλλιώς 22 τον μήνα */
@@ -7811,16 +7815,14 @@ function fwWorkDaysYear(){
   var avg=got.length?got.reduce(function(a,b){return a+b;},0)/got.length:22;
   return Math.round(avg*12);
 }
-function fwManHours(){ var h=parseFloat(String(localStorage.getItem('kp_fin_hours')||'').replace(',','.')); return h>0&&h<=16?h:0; }
 function fwHh(h){ var m=Math.round((h||0)*60); return Math.floor(m/60)+'ώ '+('0'+(m%60)).slice(-2)+'λ'; }
 function fwHM(t){ var d=new Date(t); return ('0'+d.getHours()).slice(-2)+':'+('0'+d.getMinutes()).slice(-2); }
 function fwHoursInfo(){
   var M=finPeriod==='month'?finPerM:null, r=fwCalcFor(M,finPerY), DN=['Κυρ','Δευ','Τρί','Τετ','Πέμ','Παρ','Σάβ'];
-  var st='height:46px;padding:0 12px;border:1px solid var(--brd);border-radius:10px;font:inherit;font-size:16px;background:#fff;width:110px';
-  var body='<div style="font-size:13.5px;line-height:1.55">Το «ανά ώρα» = <b>μένει σε καθέναν ÷ ώρες δουλειάς</b>.<br>'
-    +'Από το GPS μετράει μόνο από την <b>πρώτη άφιξη σε κήπο</b> ως την <b>τελευταία αναχώρηση</b>. Δεν ξέρει τη διαδρομή από το σπίτι, τα ψώνια, ούτε δουλειές που δεν είναι επισκέψεις (π.χ. κατασκευές).</div>'
-    +'<div class="frm" style="margin-top:12px"><label>Πόσες ώρες δουλεύετε συνήθως τη μέρα (μαζί με διαδρομές);</label>'
-    +'<div style="display:flex;gap:8px;align-items:center"><input id="fh-h" type="number" inputmode="decimal" step="0.5" placeholder="π.χ. 8" value="'+(r.manH||'')+'" style="'+st+'"><span style="font-size:13px;color:var(--tx2)">Άφησέ το κενό για να μετράει από το GPS.</span></div></div>'
+  var body='<div style="font-size:13.5px;line-height:1.6"><b>Μόνο συντηρήσεις.</b><br>'
+    +'Μένει από συντηρήσεις: έσοδα συντηρήσεων <b>'+fwR(r.maint)+'</b> − κοινά έξοδα <b>'+fwR(r.mShared)+'</b> ('+Math.round(r.share*100)+'%, όσο το μερίδιο των συντηρήσεων στα έσοδα) − μεροκάματα συντηρήσεων <b>'+fwR(r.mWage)+'</b> = <b>'+fwR(r.mLeft)+'</b> → <b>'+fwR(r.mPer)+'</b> ο καθένας.<br>'
+    +'Ώρες συντήρησης: <b>'+fwHh(r.gpsH)+'</b> τη μέρα (πρώτη άφιξη → τελευταία αναχώρηση, από GPS) × <b>'+r.mDays+'</b> μέρες με συντηρήσεις = <b>'+fwHh(r.mHours)+'</b>.<br>'
+    +'<span style="color:var(--tx2)">Δεν μετράει τη διαδρομή από/προς το σπίτι.</span></div>'
     +'<div style="font-weight:800;font-size:14px;margin:14px 0 2px">Μέρες με GPS · '+(finPeriod==='month'?MNF[finPerM]:finPerY)+'</div>'
     +'<div style="font-size:12px;color:var(--tx2);margin-bottom:6px">Μετράνε μόνο ώρες από GPS (όχι όσες γράφτηκαν με το χέρι). Μια μέρα μπαίνει στον μέσο όρο αν το GPS έπιασε τουλάχιστον τα 2/3 των κήπων της.</div>';
   if(!r.gpsList.length) body+='<div class="empty" style="padding:8px 0">Καμία μέρα με GPS ακόμα.</div>';
@@ -7833,12 +7835,7 @@ function fwHoursInfo(){
       +'Καθαρά μέσα στους κήπους (άθροισμα άφιξη → αναχώρηση): <b style="color:var(--g)">'+fwHh(r.avgW)+'/μέρα</b><br>'
       +'<span style="color:var(--tx2)">Η διαφορά είναι διαδρομές και στάσεις ανάμεσα στους κήπους.</span></div>';
   }
-  openM('Πώς βγαίνει το «ανά ώρα»', body, '<button class="btn btn-out btn-sm" onclick="closeM()">Κλείσιμο</button><button class="btn" onclick="fwSaveHours()">Αποθήκευση</button>');
-}
-function fwSaveHours(){
-  var v=parseFloat(String(document.getElementById('fh-h').value||'').replace(',','.'));
-  try{ if(v>0&&v<=16) localStorage.setItem('kp_fin_hours',String(v)); else localStorage.removeItem('kp_fin_hours'); }catch(e){}
-  closeM(); renderKerdos();
+  openM('Ανά ώρα συντήρησης', body, '<button class="btn" onclick="closeM()">Εντάξει</button>');
 }
 function fwPrevPer(M,Y){ return M==null ? {M:null,Y:Y-1} : (M===0?{M:11,Y:Y-1}:{M:M-1,Y:Y}); }
 function fwR(v){ return fmt(Math.round(v)); }
@@ -7881,14 +7878,15 @@ function renderKerdos(){
   }
 
   /* 1 · εικόνα */
+  var mpos=r.mPer>=0, sub=function(t){ return '<div style="font-size:11.5px;color:var(--tx2)">'+t+'</div>'; };
   h+='<div style="'+card+'">'+sec('Για τι δουλεύουμε · '+lbl)
-    +'<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:14px">'
-    +'<div>'+lab('ΜΕΝΕΙ ΣΕ ΚΑΘΕΝΑΝ ('+r.P+')')+'<div style="font-size:30px;font-weight:800;color:'+(pos?'var(--g)':'#9A2B2B')+'">'+fwR(r.per)+'</div>'+fwDelta(r.per,pr.inc?pr.per:0)+(pr.inc?' <span style="font-size:11.5px;color:var(--tx2)">από '+plbl+'</span>':'')+'</div>'
-    +'<div onclick="fwHoursInfo()" style="cursor:pointer">'+lab('ΑΝΑ ΩΡΑ ⓘ')+'<div style="font-size:24px;font-weight:800">'+(r.perHour?fmt(Math.round(r.perHour*10)/10):'—')+'</div><div style="font-size:11.5px;color:var(--tx2)">'
-      +(r.manH?r.manH.toString().replace('.',',')+' ώρες/μέρα (δική σου ρύθμιση)':(r.gpsDays?'μέρα ~'+fwHh(r.avgH)+' · '+r.gpsDays+' μέρ'+(r.gpsDays===1?'α':'ες')+' GPS':'καμία μέρα GPS ακόμα'))
-      +(r.perHourW?'<br>καθαρά στους κήπους ~'+fwHh(r.avgW)+' → <b style="color:var(--g)">'+fmt(Math.round(r.perHourW*10)/10)+'/ώρα</b>':'')+' · <u>πώς βγαίνει</u></div></div>'
-    +'<div>'+lab('ΛΕΙΤΟΥΡΓΙΑ / ΜΕΡΑ')+'<div style="font-size:24px;font-weight:800">'+(r.nDays?fwR(r.perDay):'—')+'</div><div style="font-size:11.5px;color:var(--tx2)">χωρίς μεροκάματα · '+r.nDays+' εργάσιμες</div></div>'
-    +'<div>'+lab('ΝΕΚΡΟ ΣΗΜΕΙΟ')+'<div style="font-size:24px;font-weight:800">'+(r.nDays?fwR(r.breakEven):'—')+'</div><div style="font-size:11.5px;color:var(--tx2)">τόσα τη μέρα για να μη χάνετε</div></div>'
+    +'<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:14px">'
+    +'<div>'+lab('ΜΕΝΕΙ ΣΕ ΚΑΘΕΝΑΝ · ΑΠΟ ΟΛΑ')+'<div style="font-size:30px;font-weight:800;color:'+(pos?'var(--g)':'#9A2B2B')+'">'+fwR(r.per)+'</div>'+fwDelta(r.per,pr.inc?pr.per:0)+(pr.inc?' <span style="font-size:11.5px;color:var(--tx2)">από '+plbl+'</span>':'')+sub('συντηρήσεις + έκτακτες + λοιπά')+'</div>'
+    +'<div>'+lab('ΜΕΝΕΙ ΣΕ ΚΑΘΕΝΑΝ · ΑΠΟ ΣΥΝΤΗΡΗΣΕΙΣ')+'<div style="font-size:30px;font-weight:800;color:'+(mpos?'var(--g)':'#9A2B2B')+'">'+fwR(r.mPer)+'</div>'+fwDelta(r.mPer,pr.maint?pr.mPer:0)+sub('έσοδα συντηρήσεων '+fwR(r.maint))+'</div>'
+    +'<div onclick="fwHoursInfo()" style="cursor:pointer">'+lab('ΑΝΑ ΩΡΑ ΣΥΝΤΗΡΗΣΗΣ ⓘ')+'<div style="font-size:24px;font-weight:800">'+(r.perHourM?fmt(Math.round(r.perHourM*10)/10):'—')+'</div>'
+      +sub(r.gpsDays?'~'+fwHh(r.avgH)+'/μέρα × '+r.mDays+' μέρες'+(r.perHourMW?'<br>μόνο μέσα στους κήπους: <b style="color:var(--g)">'+fmt(Math.round(r.perHourMW*10)/10)+'/ώρα</b>':'')+' · <u>πώς βγαίνει</u>':'χρειάζονται μέρες με GPS')+'</div>'
+    +'<div>'+lab('ΛΕΙΤΟΥΡΓΙΑ / ΜΕΡΑ')+'<div style="font-size:24px;font-weight:800">'+(r.nDays?fwR(r.perDay):'—')+'</div>'+sub('χωρίς μεροκάματα · '+r.nDays+' εργάσιμες')+'</div>'
+    +'<div>'+lab('ΝΕΚΡΟ ΣΗΜΕΙΟ')+'<div style="font-size:24px;font-weight:800">'+(r.nDays?fwR(r.breakEven):'—')+'</div>'+sub('τόσα τη μέρα για να μη χάνετε')+'</div>'
     +'</div>'
     +'<div style="font-size:11.5px;color:var(--tx2);margin-top:10px">Πριν τον φόρο. <a href="#" onclick="fwSetPartners();return false" style="color:var(--g)">Άτομα: '+r.P+'</a></div></div>';
 
