@@ -7762,9 +7762,11 @@ function fwIncFor(M,Y){
   var maint=0, ekta=0, other=0;
   var ms = M!=null ? [M] : [0,1,2,3,4,5,6,7,8,9,10,11];
   ms.forEach(function(m){ clients.concat(window.archClients||[]).forEach(function(c){ try{ if(isPd(c,m,Y)) maint+=gP(c,m,Y); }catch(e){} }); });
-  (ektas||[]).forEach(function(e){ if(fwInPer(e,M,Y)) ekta+=parseFloat(e.amt)||0; });
+  /* έκτακτες: το «amt» είναι ήδη μείον μεροκάματο & υλικά — παίρνουμε το μικτό, αλλιώς το μεροκάματο μετριέται δύο φορές */
+  var emat=0;
+  (ektas||[]).forEach(function(e){ if(!fwInPer(e,M,Y)) return; var g=parseFloat(e.gross); if(g>0){ ekta+=g; emat+=parseFloat(e.mat)||0; } else ekta+=parseFloat(e.amt)||0; });
   (incomes||[]).forEach(function(e){ if(fwInPer(e,M,Y)) other+=parseFloat(e.amt)||0; });
-  return {maint:maint, ekta:ekta, other:other, total:maint+ekta+other};
+  return {maint:maint, ekta:ekta, other:other, emat:emat, total:maint+ekta+other};
 }
 function fwMonthsIn(M,Y){ var now=new Date(); if(M!=null) return 1; if(Y<now.getFullYear()) return 12; if(Y===now.getFullYear()) return now.getMonth()+1; return 0; }
 function fwCalcFor(M,Y){
@@ -7775,14 +7777,18 @@ function fwCalcFor(M,Y){
     if(fwIsWage(e)){ wage+=a; nWage++; return; }
     run+=a; var k=e.cat||'Άλλο'; cats[k]=(cats[k]||0)+a; (list[k]=list[k]||[]).push(e);
   });
+  if(inc.emat){ run+=inc.emat; cats['Υλικά έκτακτων']=(cats['Υλικά έκτακτων']||0)+inc.emat; }
   var fixed=fwFixedYear()/12*fwMonthsIn(M,Y);
-  var days={}, span={};
+  /* ώρες: μόνο «γεμάτες» μέρες = ΟΛΕΣ οι επισκέψεις της μέρας έχουν άφιξη & αναχώρηση από GPS */
+  var days={}, span={}, partial={};
   (visits||[]).forEach(function(v){
     var d=String(v.date||'').slice(0,10); if(!/^\d{4}-\d{2}-\d{2}$/.test(d)||!fwInPer({date:d},M,Y)) return;
     days[d]=1;
     var a=Number(v.arriveTs), l=Number(v.leaveTs);
     if(a>0&&l>a){ var s=span[d]||(span[d]={a:a,l:l}); if(a<s.a) s.a=a; if(l>s.l) s.l=l; }
+    else partial[d]=1;
   });
+  Object.keys(partial).forEach(function(d){ delete span[d]; });
   (ektas||[]).forEach(function(e){ var d=String(e.date||'').slice(0,10); if(/^\d{4}-\d{2}-\d{2}$/.test(d)&&fwInPer({date:d},M,Y)) days[d]=1; });
   var nDays=Object.keys(days).length, gps=Object.keys(span), avgH=0;
   if(gps.length) avgH=gps.reduce(function(s,d){ return s+Math.min(14,(span[d].l-span[d].a)/3600000); },0)/gps.length;
@@ -7841,16 +7847,16 @@ function renderKerdos(){
   h+='<div style="'+card+'">'+sec('Για τι δουλεύουμε · '+lbl)
     +'<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:14px">'
     +'<div>'+lab('ΜΕΝΕΙ ΣΕ ΚΑΘΕΝΑΝ ('+r.P+')')+'<div style="font-size:30px;font-weight:800;color:'+(pos?'var(--g)':'#9A2B2B')+'">'+fwR(r.per)+'</div>'+fwDelta(r.per,pr.inc?pr.per:0)+(pr.inc?' <span style="font-size:11.5px;color:var(--tx2)">από '+plbl+'</span>':'')+'</div>'
-    +'<div>'+lab('ΑΝΑ ΩΡΑ')+'<div style="font-size:24px;font-weight:800">'+(r.perHour?fmt(Math.round(r.perHour*10)/10):'—')+'</div><div style="font-size:11.5px;color:var(--tx2)">'+(r.gpsDays?'~'+r.avgH.toFixed(1).replace('.',',')+' ώρες/μέρα (GPS)':'χωρίς ώρες GPS')+'</div></div>'
+    +'<div>'+lab('ΑΝΑ ΩΡΑ')+'<div style="font-size:24px;font-weight:800">'+(r.perHour?fmt(Math.round(r.perHour*10)/10):'—')+'</div><div style="font-size:11.5px;color:var(--tx2)">'+(r.gpsDays?'~'+r.avgH.toFixed(1).replace('.',',')+' ώρες/μέρα · '+r.gpsDays+' γεμάτ'+(r.gpsDays===1?'η μέρα':'ες μέρες')+' GPS':'καμία γεμάτη μέρα GPS ακόμα')+'</div></div>'
     +'<div>'+lab('ΛΕΙΤΟΥΡΓΙΑ / ΜΕΡΑ')+'<div style="font-size:24px;font-weight:800">'+(r.nDays?fwR(r.perDay):'—')+'</div><div style="font-size:11.5px;color:var(--tx2)">χωρίς μεροκάματα · '+r.nDays+' εργάσιμες</div></div>'
     +'<div>'+lab('ΝΕΚΡΟ ΣΗΜΕΙΟ')+'<div style="font-size:24px;font-weight:800">'+(r.nDays?fwR(r.breakEven):'—')+'</div><div style="font-size:11.5px;color:var(--tx2)">τόσα τη μέρα για να μη χάνετε</div></div>'
     +'</div>'
     +'<div style="font-size:11.5px;color:var(--tx2);margin-top:10px">Πριν τον φόρο. <a href="#" onclick="fwSetPartners();return false" style="color:var(--g)">Άτομα: '+r.P+'</a></div></div>';
 
   /* 2 · πού πήγαν τα λεφτά */
-  var mat=0; KP_MAT.forEach(function(k){ mat+=r.cats[k]||0; });
-  var segs=[['Καύσιμα',r.cats['Καύσιμα']||0,'#BA7517'],['Εξοπλισμός',r.cats['Εξοπλισμός']||0,'#3C6A88'],['Υλικά',mat,'#3B6D11'],
-    ['Άλλα έξοδα',r.run-(r.cats['Καύσιμα']||0)-(r.cats['Εξοπλισμός']||0)-mat,'#8A8272'],['Πάγια',r.fixed,'#6B4E9B'],['Μεροκάματα',r.wage,'#993556'],['Μένει',Math.max(0,r.left),'#2F6B4F']]
+  var mat=0; KP_MAT.forEach(function(k){ mat+=r.cats[k]||0; }); var matAll=mat+(r.cats['Υλικά έκτακτων']||0);
+  var segs=[['Καύσιμα',r.cats['Καύσιμα']||0,'#BA7517'],['Εξοπλισμός',r.cats['Εξοπλισμός']||0,'#3C6A88'],['Υλικά',matAll,'#3B6D11'],
+    ['Άλλα έξοδα',r.run-(r.cats['Καύσιμα']||0)-(r.cats['Εξοπλισμός']||0)-matAll,'#8A8272'],['Πάγια',r.fixed,'#6B4E9B'],['Μεροκάματα',r.wage,'#993556'],['Μένει',Math.max(0,r.left),'#2F6B4F']]
     .filter(function(s){ return s[1]>0.5; });
   var base=Math.max(r.inc, r.oper+r.wage)||1;
   h+='<div style="'+card+'">'+sec('Πού πήγαν τα λεφτά','<span style="font-size:13px;color:var(--tx2)">έσοδα '+fwR(r.inc)+'</span>');
