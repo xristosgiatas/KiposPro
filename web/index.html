@@ -7762,8 +7762,10 @@ function finTotals(){
     var pre=finPerY+'-'+(finPerM<9?'0':'')+(finPerM+1);
     clients.forEach(function(c){ if(isPd(c,finPerM,finPerY)) maint+=gP(c,finPerM,finPerY); });
     ektas.forEach(function(e){ if(e.date&&e.date.indexOf(pre)===0) ekta+=e.amt; });
-    incomes.forEach(function(e){ if(parseInt(e.month)===finPerM) inc+=e.amt; });
-    expenses.forEach(function(e){ if(parseInt(e.month)===finPerM){ exp+=e.amt; nExp++; } });
+    /* μήνας ΚΑΙ χρονιά: από την ημερομηνία· παλιές εγγραφές χωρίς ημερομηνία μετράνε μόνο στην τρέχουσα χρονιά */
+    var inM=function(e){ var d=String(e.date||''); if(/^\d{4}-\d{2}/.test(d)) return d.indexOf(pre)===0; return parseInt(e.month)===finPerM && finPerY===CY; };
+    incomes.forEach(function(e){ if(inM(e)) inc+=e.amt; });
+    expenses.forEach(function(e){ if(inM(e)){ exp+=e.amt; nExp++; } });
   } else {
     for(var m=0;m<12;m++){
       clients.forEach(function(c){ if(isPd(c,m,finPerY)) maint+=gP(c,m,finPerY); });
@@ -13710,7 +13712,15 @@ function delDoc(id){
 }
 
 /* ===== ANALYSIS ===== */
+/* Η Ανάλυση δείχνει ΜΟΝΟ τη χρονιά που έχεις επιλέξει επάνω (Ιανουάριος 2027 → 2027) */
 function renderAnalysis(){
+  var Y=finPerY, inY=function(e){ var d=String(e.date||''); if(/^\d{4}/.test(d)) return d.slice(0,4)===String(Y); return Y===CY; };
+  var _i=incomes, _x=expenses, _e=ektas, _k=kpiY, _c=calcAutoInc;
+  incomes=_i.filter(inY); expenses=_x.filter(inY); ektas=_e.filter(inY); kpiY=Y;
+  calcAutoInc=function(m,y,f,t){ return _c(m, y||String(Y), f, t); };
+  try{ renderAnalysisY(); } finally { incomes=_i; expenses=_x; ektas=_e; kpiY=_k; calcAutoInc=_c; }
+}
+function renderAnalysisY(){
   activeCharts.forEach(function(ch){try{ch.destroy();}catch(e){}});
   activeCharts=[];
   var totInc=calcAutoInc()+incomes.reduce(function(s,e){return s+e.amt;},0);
