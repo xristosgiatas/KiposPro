@@ -5614,6 +5614,9 @@ var RD_ST=[
   {id:'music', name:'Music 89.2', sub:'Pop',      freq:'89', q:['Music 89.2','Music 892']}
 ];
 var RD_API=['de1','nl1','fi1','at1'];
+function rdUser(){ try{ return JSON.parse(rdLS('kp_rd_user')||'[]'); }catch(e){ return []; } }
+function rdAll(){ return RD_ST.concat(rdUser()); }
+function rdFind(id){ return rdAll().find(function(s){ return s.id===id; }); }
 var _rd={a:null,st:null,cands:[],ci:0,tries:0,state:'stop'};
 function rdLS(k,v){ try{ if(v===undefined) return localStorage.getItem(k); if(v===null) localStorage.removeItem(k); else localStorage.setItem(k,v); }catch(e){ return null; } }
 function rdAudio(){
@@ -5632,6 +5635,7 @@ function rdFetchJSON(path,i){
     .catch(function(){ return rdFetchJSON(path,i+1); });
 }
 function rdResolve(st){
+  if(st.url) return Promise.resolve([st.url]);
   var custom=rdLS('kp_rd_custom_'+st.id);
   if(custom) return Promise.resolve([custom]);
   var c=null; try{ c=JSON.parse(rdLS('kp_rd_c_'+st.id)||'null'); }catch(e){}
@@ -5655,7 +5659,7 @@ function rdResolve(st){
   return step().then(function(u){ if(u.length) rdLS('kp_rd_c_'+st.id,JSON.stringify({t:Date.now(),u:u})); return u; });
 }
 function rdPlay(id){
-  var st=RD_ST.find(function(s){ return s.id===id; }); if(!st) return;
+  var st=rdFind(id); if(!st) return;
   var a=rdAudio();
   if(_rd.st&&_rd.st.id===id&&_rd.state!=='stop'){ rdToggle(); return; }
   _rd.st=st; _rd.state='load'; _rd.ci=0; _rd.tries=0; rdLS('kp_rd_last',id); rdBar(); rdSheetRefresh();
@@ -5707,18 +5711,59 @@ function rdSheet(){
 function rdSheetRefresh(){
   var ov=document.getElementById('rd-ov'); if(!ov) return;
   var vol=_rd.a?_rd.a.volume:parseFloat(rdLS('kp_rd_vol')||'0.8');
-  var grp=function(sub){ return RD_ST.filter(function(s){ return s.sub===sub; }).map(function(s){
+  var grp=function(sub){ return rdAll().filter(function(s){ return s.sub===sub; }).map(function(s){
     var on=_rd.st&&_rd.st.id===s.id&&_rd.state!=='stop', ic=on?(_rd.state==='load'?'⏳':(_rd.state==='play'?'⏸':'▶')):'▶';
     return '<div style="position:relative"><button onclick="rdPlay(\''+s.id+'\')" style="width:100%;min-height:62px;border-radius:14px;border:1.5px solid '+(on?'#2C4A3A':'var(--brd)')+';background:'+(on?'#2C4A3A':'var(--paper,#fff)')+';color:'+(on?'#fff':'var(--tx)')+';font:inherit;font-size:15px;font-weight:800;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;padding:0 30px">'+ic+' '+s.name+'</button>'
-      +'<button onclick="rdCustom(\''+s.id+'\')" aria-label="Link σταθμού" title="Δικό μου link" style="position:absolute;top:4px;right:4px;width:26px;height:26px;border:0;border-radius:8px;background:transparent;color:'+(on?'#CFE3D6':'var(--tx2)')+';font-size:12px;cursor:pointer">⚙</button></div>'; }).join(''); };
-  ov.innerHTML='<div style="width:100%;max-width:520px;background:var(--paper,#fff);border-radius:22px 22px 0 0;padding:12px 16px calc(env(safe-area-inset-bottom) + 18px)">'
+      +(s.url?'<button onclick="rdRemove(\''+s.id+'\')" aria-label="Αφαίρεση σταθμού" title="Αφαίρεση" style="position:absolute;top:4px;right:4px;width:26px;height:26px;border:0;border-radius:8px;background:transparent;color:'+(on?'#CFE3D6':'var(--tx2)')+';font-size:13px;cursor:pointer">✕</button>'
+        :'<button onclick="rdCustom(\''+s.id+'\')" aria-label="Link σταθμού" title="Δικό μου link" style="position:absolute;top:4px;right:4px;width:26px;height:26px;border:0;border-radius:8px;background:transparent;color:'+(on?'#CFE3D6':'var(--tx2)')+';font-size:12px;cursor:pointer">⚙</button>')+'</div>'; }).join(''); };
+  ov.innerHTML='<div style="width:100%;max-width:520px;max-height:88vh;overflow:auto;background:var(--paper,#fff);border-radius:22px 22px 0 0;padding:12px 16px calc(env(safe-area-inset-bottom) + 18px)">'
     +'<div style="width:40px;height:5px;border-radius:3px;background:#D8D3C7;margin:0 auto 12px"></div>'
     +'<div style="display:flex;align-items:center;margin-bottom:10px"><b style="flex:1;font-size:18px">📻 Ραδιόφωνο</b><button onclick="document.getElementById(\'rd-ov\').remove()" aria-label="Κλείσιμο" style="width:40px;height:40px;border:0;border-radius:50%;background:#EEEAE0;font-size:18px;cursor:pointer">×</button></div>'
     +'<div style="font:700 10.5px var(--mono);letter-spacing:.06em;color:var(--tx2);margin:4px 0 6px">ΕΛΛΗΝΙΚΑ</div><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">'+grp('Ελληνικά')+'</div>'
     +'<div style="font:700 10.5px var(--mono);letter-spacing:.06em;color:var(--tx2);margin:12px 0 6px">POP</div><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">'+grp('Pop')+'</div>'
+    +'<div style="font:700 10.5px var(--mono);letter-spacing:.06em;color:var(--tx2);margin:12px 0 6px">ΔΙΚΟΙ ΜΟΥ</div><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">'+grp('mine')
+    +'<button onclick="rdPicker()" style="min-height:62px;border-radius:14px;border:1.5px dashed #B9C9BD;background:#FAFBF8;color:var(--g);font:inherit;font-size:15px;font-weight:800;cursor:pointer">+ Προσθήκη σταθμού</button></div>'
     +'<div style="display:flex;align-items:center;gap:10px;margin-top:14px"><span aria-hidden="true">🔈</span><input type="range" min="0" max="1" step="0.05" value="'+vol+'" oninput="rdVol(this.value)" aria-label="Ένταση" style="flex:1"><span aria-hidden="true">🔊</span></div>'
     +(_rd.st&&_rd.state!=='stop'?'<button onclick="rdStop()" style="margin-top:12px;width:100%;min-height:46px;border-radius:12px;border:1.5px solid var(--brd);background:transparent;font:inherit;font-weight:700;cursor:pointer">■ Σταμάτημα</button>':'')
     +'</div>';
+}
+/* ---- λίστα με όλους τους ελληνικούς σταθμούς ---- */
+var _rdList=null, _rdQ='';
+function rdPicker(){
+  var ov=document.getElementById('rd-ov'); if(!ov) return;
+  ov.innerHTML='<div style="width:100%;max-width:520px;height:82vh;background:var(--paper,#fff);border-radius:22px 22px 0 0;padding:12px 16px calc(env(safe-area-inset-bottom) + 12px);display:flex;flex-direction:column">'
+    +'<div style="display:flex;align-items:center;gap:8px;margin-bottom:10px"><button onclick="rdSheetRefresh()" aria-label="Πίσω" style="width:40px;height:40px;border:0;border-radius:50%;background:#EEEAE0;font-size:18px;cursor:pointer">‹</button><b style="flex:1;font-size:17px">Προσθήκη σταθμού</b></div>'
+    +'<input id="rd-q" type="search" placeholder="Αναζήτηση… (π.χ. Kiss, Love, Rock, Κρήτη)" value="'+fwEsc(_rdQ)+'" oninput="_rdQ=this.value;rdListRender()" style="width:100%;min-height:46px;padding:0 12px;border:1.5px solid var(--brd);border-radius:12px;font:inherit;font-size:16px;margin-bottom:8px">'
+    +'<div id="rd-list" style="flex:1;overflow:auto"><div class="empty" style="padding:20px 0">Φόρτωση σταθμών…</div></div></div>';
+  if(_rdList) rdListRender();
+  else rdFetchJSON('stations/search?countrycode=GR&hidebroken=true&order=clickcount&reverse=true&limit=400').then(function(L){
+    var seen={}; _rdList=(L||[]).filter(function(s){ var u=String(s.url_resolved||s.url||''); var k=String(s.name||'').trim().toLowerCase(); if(!/^https:/i.test(u)||!k||seen[k]) return false; seen[k]=1; return true; })
+      .map(function(s){ return {name:String(s.name).trim(), url:String(s.url_resolved||s.url), tags:String(s.tags||'').split(',').slice(0,3).join(' · '), city:String(s.state||'')}; });
+    rdListRender();
+  }).catch(function(){ var el=document.getElementById('rd-list'); if(el) el.innerHTML='<div style="color:#9A2B2B;font-weight:600;padding:16px 0">Δεν φόρτωσε η λίστα. Έλεγξε τη σύνδεση και ξαναδοκίμασε.</div>'; });
+  setTimeout(function(){ var q=document.getElementById('rd-q'); if(q) q.focus(); },100);
+}
+function rdListRender(){
+  var el=document.getElementById('rd-list'); if(!el||!_rdList) return;
+  var q=fwNorm(_rdQ), mine={}; rdAll().forEach(function(s){ mine[fwNorm(s.name)]=1; });
+  var L=_rdList.filter(function(s){ return !q || fwNorm(s.name+' '+s.tags+' '+s.city).indexOf(q)>=0; }).slice(0,120);
+  if(!L.length){ el.innerHTML='<div class="empty" style="padding:16px 0">Δεν βρέθηκε σταθμός.</div>'; return; }
+  el.innerHTML=L.map(function(s,i){ var have=mine[fwNorm(s.name)];
+    return '<button '+(have?'disabled':'onclick="rdAdd('+_rdList.indexOf(s)+')"')+' style="display:flex;align-items:center;gap:10px;width:100%;min-height:54px;padding:6px 4px;border:0;border-bottom:1px solid var(--brd);background:none;font:inherit;text-align:left;cursor:'+(have?'default':'pointer')+';opacity:'+(have?'.5':'1')+'">'
+      +'<span style="width:36px;height:36px;border-radius:10px;background:#E6EFE8;display:grid;place-items:center;flex-shrink:0">📻</span>'
+      +'<span style="flex:1;min-width:0"><b style="display:block;font-size:14.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+fwEsc(s.name)+'</b><span style="font-size:12px;color:var(--tx2)">'+fwEsc([s.city,s.tags].filter(Boolean).join(' · '))+'</span></span>'
+      +'<span style="font-weight:800;color:var(--g);font-size:13px">'+(have?'✓ Έχεις':'+ Πρόσθεσε')+'</span></button>'; }).join('');
+}
+function rdAdd(i){
+  var s=_rdList&&_rdList[i]; if(!s) return;
+  var U=rdUser(), id='u'+Date.now().toString(36);
+  U.push({id:id,name:s.name.slice(0,40),sub:'mine',url:s.url}); rdLS('kp_rd_user',JSON.stringify(U));
+  toast('✓ Προστέθηκε: '+s.name); rdSheetRefresh(); rdPlay(id);
+}
+function rdRemove(id){
+  var s=rdFind(id); if(!s||!confirm('Αφαίρεση του «'+s.name+'»;')) return;
+  if(_rd.st&&_rd.st.id===id) rdStop();
+  rdLS('kp_rd_user',JSON.stringify(rdUser().filter(function(x){ return x.id!==id; }))); rdSheetRefresh();
 }
 /* ---- μπάρα που παίζει ---- */
 function rdBar(){
