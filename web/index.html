@@ -5593,7 +5593,8 @@ setInterval(pbPush,10000);
 var PAGE_TITLES={msg:'Μηνύματα σε πελάτες',perf:'Απόδοση κήπων',viva:'Viva',rem:'Υπενθυμίσεις',mydata:'myDATA',today:'Σήμερα',owed:'Οφειλές',more:'Περισσότερα',clients:'Συντηρήσεις',ekta:'Κατασκευές/Καθαρισμοί',pelat:'Πελατολόγιο',fin:'Οικονομικά',docs:'Τιμολόγια',quote:'Προσφορά',reports:'Αναφορές',supply:'Αναλώσιμα',map:'Χάρτης',plants:'Φυτά',design:'Σχέδιο Κήπου',appts:'Δουλειές',archive:'Αρχείο',detail:'Πελάτης',edet:'Έκτακτη'};
 
 function go(page){
-  if(typeof kpiY!=='undefined' && kpiY!==CY){ kpiY=CY; } /* η καρτέλα πελάτη μπορεί να δείχνει άλλη χρονιά */
+  /* άλλη χρονιά μόνο στις Συντηρήσεις & στην καρτέλα πελάτη — όλα τα άλλα δουλεύουν στην τρέχουσα */
+  if(typeof kpiY!=='undefined' && kpiY!==CY && page!=='clients' && page!=='detail'){ kpiY=CY; }
   if(page==='mk'){ mkOpen(''); return; }
   if(page==='zoom'){ kpZoomCycle(); return; }
   if(page==='viewpc'){ kpSetView(screen.width<721?'pc':''); return; }
@@ -5691,7 +5692,21 @@ function closeSB(){
 
 /* ===== MONTH NAV ===== */
 function chM(d){kpiM=(kpiM+12+d)%12;renderKpi();}
-function resetM(){kpiM=CM;renderKpi();}
+function resetM(){kpiM=CM; if(kpiY!==CY){ kpiY=CY; try{ renderClients(); }catch(e){} } renderKpi();}
+/* επιλογή χρονιάς στις Συντηρήσεις */
+function chYear(v){
+  var y=parseInt(v,10); if(!y||y===kpiY) return;
+  kpiY=y; renderKpi(); try{ renderClients(); }catch(e){}
+}
+function fillYearSel(){
+  var el=document.getElementById('year-sel'); if(!el) return;
+  var minY=CY-1;
+  (clients||[]).forEach(function(c){ Object.keys(c.months||{}).forEach(function(k){ var y=parseInt(String(k).split('-')[0],10); if(String(k).indexOf('-')>0&&y>2000&&y<minY) minY=y; }); });
+  var h=''; for(var y=CY+1;y>=minY;y--) h+='<option value="'+y+'"'+(y===kpiY?' selected':'')+'>'+y+'</option>';
+  if(el.innerHTML!==h) el.innerHTML=h;
+  el.value=String(kpiY);
+  el.style.background=kpiY!==CY?'#FBF0D6':'#fff'; el.style.borderColor=kpiY!==CY?'#E0B45C':'';
+}
 
 /* Πληρωμή από τις λίστες οφειλών — οποιοσδήποτε μήνας/χρονιά */
 function payMonth(id,m,y,paid){
@@ -5851,7 +5866,8 @@ function showPastPending() {
 }
 
 function renderKpi(){
-  var k=calcKpi(kpiM), past=calcPast(), cur=(kpiM===CM);
+  var k=calcKpi(kpiM), past=calcPast(), cur=(kpiM===CM&&kpiY===CY);
+  try{ fillYearSel(); }catch(e){}
   document.getElementById('mnav-lbl').textContent=MNF[kpiM]+' '+kpiY;
   if(document.getElementById('ynav-lbl')) document.getElementById('ynav-lbl').textContent=kpiY;
   document.getElementById('mnav-cur').textContent=cur?'ΤΡΕΧΩΝ':'';
@@ -7394,12 +7410,12 @@ function vcfInfo(){
 function detYear(id,d){ kpiY = d===0 ? CY : Math.min(CY+1, kpiY+d); renderDet(id); }
 function showDet(id,back){
   detBack=back||'clients';
-  kpiY=CY;
+  if(detBack!=='clients') kpiY=CY;
   document.querySelectorAll('.page').forEach(function(p){p.classList.remove('on');});
   document.querySelectorAll('.si').forEach(function(s){s.classList.remove('on');});
   document.getElementById('pg-detail').classList.add('on');
   document.getElementById('mob-title').textContent='Πελάτης';
-  document.getElementById('det-back').onclick=function(){ if(kpiY!==CY){ kpiY=CY; try{ renderKpi(); }catch(e){} } go(detBack); };
+  document.getElementById('det-back').onclick=function(){ go(detBack); };
   closeSB();
   renderDet(id);
 }
