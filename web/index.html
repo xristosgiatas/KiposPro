@@ -5770,6 +5770,7 @@ function undoPay(){
 }
 function payAllClient(id,which){
   var rows=(which==='owed'?owedRows():which==='past'?pastDueRows():pendingRows()).filter(function(r){return r.client.id==id;});
+  if(which==='cur') rows=rows.concat(pastDueRows().filter(function(r){ return r.client.id==id && (r.year<kpiY || (r.year===kpiY && r.month<kpiM)); }));
   if(!rows.length) return;
   var c=gc(id);
   if(!confirm('Πληρώθηκαν όλοι οι μήνες ('+rows.length+') του '+(c?c.name:'')+';')) return;
@@ -5854,7 +5855,13 @@ function debtFoot(){
 function showPendingList(){
   var rows=pendingRows();
   if(!rows.length){ openM('Εκκρεμούν — '+MNF[kpiM], '<div class="empty">Όλοι πλήρωσαν για '+MNF[kpiM]+' ✓</div>', debtFoot()); return; }
-  openM('Εκκρεμούν — '+MNF[kpiM], debtListBody(rows,'cur',MNF[kpiM]+' '+kpiY), debtFoot());
+  /* για όσους χρωστάνε αυτόν τον μήνα, δείξε και τους ΠΑΛΙΟΤΕΡΟΥΣ απλήρωτους μήνες τους */
+  var ids={}; rows.forEach(function(r){ ids[r.client.id]=1; });
+  var older=pastDueRows().filter(function(r){ return ids[r.client.id] && (r.year<kpiY || (r.year===kpiY && r.month<kpiM)); });
+  var all=older.concat(rows).sort(function(a,b){ return (a.year-b.year)||(a.month-b.month); });
+  var curTot=rows.reduce(function(s,r){return s+r.amt;},0);
+  openM('Εκκρεμούν — '+MNF[kpiM], (older.length?'<div style="font-size:12.5px;color:var(--tx2);margin-bottom:8px">'+MNF[kpiM]+': <b>'+fmt(curTot)+'</b> · μαζί με παλιότερους απλήρωτους μήνες των ίδιων πελατών</div>':'')
+    +debtListBody(all,'cur',MNF[kpiM]+' '+kpiY+(older.length?' + παλιότερα':'')), debtFoot());
   debtAfterOpen();
 }
 
