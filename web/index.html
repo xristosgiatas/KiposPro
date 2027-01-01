@@ -1170,6 +1170,7 @@ body.d-fs #d-row-zones .zone-btn{padding:4px 9px;font-size:11.5px}
         <span class="f-mlbl" id="fin-per-lbl"></span>
         <button class="mnb" onclick="finNav(1)">→</button>
       </div>
+      <select id="fin-ysel" onchange="finSetYear(this.value)" aria-label="Χρονιά" style="border:1.5px solid var(--brd);border-radius:8px;min-height:40px;padding:0 10px;font:inherit;font-size:14px;font-weight:700;color:var(--tx);background:#fff;cursor:pointer"></select>
     </div>
     <div class="f-sum" id="fin-sum"></div>
     <div class="f-view">
@@ -7736,13 +7737,27 @@ function setFinPeriod(p){
   document.getElementById('fp-month').classList.toggle('on',p==='month');
   document.getElementById('fp-year').classList.toggle('on',p==='year');
   document.getElementById('fin-mnav').style.visibility=p==='month'?'visible':'hidden';
-  renderFinSummary();
+  renderFinSummary(); finRefreshView();
 }
 function finNav(d){
   finPerM+=d;
   if(finPerM<0){finPerM=11;finPerY--;}
   if(finPerM>11){finPerM=0;finPerY++;}
-  renderFinSummary();
+  renderFinSummary(); finRefreshView();
+}
+/* επιλογή χρονιάς (δουλεύει και στο «Μήνας» και στο «Έτος») */
+function finSetYear(v){ var y=parseInt(v,10); if(!y) return; finPerY=y; renderFinSummary(); finRefreshView(); }
+function finRefreshView(){ try{ if(finView==='an') renderAnalysis(); }catch(e){ console.warn(e); } }
+function fillFinYear(){
+  var el=document.getElementById('fin-ysel'); if(!el) return;
+  var minY=CY-1, see=function(d){ var y=parseInt(String(d||'').slice(0,4),10); if(y>2000&&y<minY) minY=y; };
+  (expenses||[]).forEach(function(e){ see(e.date); }); (incomes||[]).forEach(function(e){ see(e.date); }); (ektas||[]).forEach(function(e){ see(e.date); });
+  (clients||[]).forEach(function(c){ Object.keys(c.months||{}).forEach(function(k){ if(String(k).indexOf('-')>0) see(k); }); });
+  var h=''; for(var y=CY;y>=minY;y--) h+='<option value="'+y+'">'+y+'</option>';
+  if(finPerY>CY) h='<option value="'+finPerY+'">'+finPerY+'</option>'+h;
+  if(el.innerHTML!==h) el.innerHTML=h;
+  el.value=String(finPerY);
+  el.style.background=finPerY!==CY?'#FBF0D6':'#fff';
 }
 function setFinView(v){
   finView=v;
@@ -7780,6 +7795,7 @@ function finTotals(){
 
 function renderFinSummary(){
   var el=document.getElementById('fin-sum'); if(!el) return;
+  try{ fillFinYear(); }catch(e){}
   var t=finTotals();
   var lbl=finPeriod==='month'?(MNF[finPerM]+' '+finPerY):String(finPerY);
   var lblEl=document.getElementById('fin-per-lbl');
