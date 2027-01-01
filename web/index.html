@@ -5594,7 +5594,7 @@ var PAGE_TITLES={msg:'Μηνύματα σε πελάτες',perf:'Απόδοση
 
 function go(page){
   /* άλλη χρονιά μόνο στις Συντηρήσεις & στην καρτέλα πελάτη — όλα τα άλλα δουλεύουν στην τρέχουσα */
-  if(typeof kpiY!=='undefined' && kpiY!==CY && page!=='clients' && page!=='detail'){ kpiY=CY; }
+  if(typeof kpiY!=='undefined' && (kpiY!==CY||kpiM!==CM) && page!=='clients' && page!=='detail'){ kpiY=CY; kpiM=CM; }
   if(page==='mk'){ mkOpen(''); return; }
   if(page==='zoom'){ kpZoomCycle(); return; }
   if(page==='viewpc'){ kpSetView(screen.width<721?'pc':''); return; }
@@ -5691,8 +5691,12 @@ function closeSB(){
 }
 
 /* ===== MONTH NAV ===== */
-function chM(d){kpiM=(kpiM+12+d)%12;renderKpi();}
-function resetM(){kpiM=CM; if(kpiY!==CY){ kpiY=CY; try{ renderClients(); }catch(e){} } renderKpi();}
+function chM(d){
+  var m=kpiM+d;
+  if(m<0){ m=11; kpiY--; } else if(m>11){ m=0; kpiY++; }   /* Ιαν ← πάει στον Δεκ της προηγούμενης χρονιάς */
+  kpiM=m; renderKpi(); try{ renderClients(); }catch(e){}
+}
+function resetM(){kpiM=CM; kpiY=CY; renderKpi(); try{ renderClients(); }catch(e){}}
 /* επιλογή χρονιάς στις Συντηρήσεις */
 function chYear(v){
   var y=parseInt(v,10); if(!y||y===kpiY) return;
@@ -6216,7 +6220,7 @@ function renderClients(){
 
   var prevGroup='';
   g.innerHTML=sortedClients.map(function(c){
-    var act=isAct(c,CM),pd=isPd(c,CM);
+    var act=isAct(c,kpiM),pd=isPd(c,kpiM); /* ο μήνας/χρονιά που βλέπεις επάνω */
     var sb=act?(pd?'<span class="bdg bg">Πληρωμένος</span>':'<span class="bdg ba">Εκκρεμεί</span>'):'<span class="bdg bgr">Ανενεργός</span>';
     var tpd=Object.keys(c.months||{}).filter(function(k){
       var p=k.split('-');
@@ -6228,7 +6232,7 @@ function renderClients(){
       if(p.length>=2) return +p[0]===kpiY;
       return kpiY===CY; // old format keys only count for current year
     }).length;
-    var extT=act?gExtT(c,CM):0;
+    var extT=act?gExtT(c,kpiM):0;
     var od=getDaysOverdue(c);
     var grp=od?(od.overdue>3?'red':od.overdue>=0||od.soon?'soon':'ok'):(lastVisit(c.id)?'ok':'novisit');
     var bcol=grp==='red'?'#B03636':grp==='soon'?'#B58A2B':grp==='novisit'?'#A9A398':'var(--brd)';
@@ -6269,8 +6273,8 @@ function renderClients(){
       +(pendingReports(c).length?'<span class="cc-rep" title="Αναφορά πελάτη">ΑΝΑΦΟΡΑ</span>':sb)+'</div>'
 
       /* γραμμή 2 — το νούμερο που μετράει */
-      +'<div class="cc-money"><div class="cc-amt">'+fmt(gP(c,CM))+'<span class="cc-per">/μήνα</span></div>'
-      +'<div class="cc-meta">'+gV(c,CM)+'×/μήνα · '+(tac>0?tpd+'/'+tac:'0/0')+' πληρωμένοι'
+      +'<div class="cc-money"><div class="cc-amt">'+fmt(gP(c,kpiM))+'<span class="cc-per">/μήνα</span></div>'
+      +'<div class="cc-meta">'+gV(c,kpiM)+'×/μήνα · '+(tac>0?tpd+'/'+tac:'0/0')+' πληρωμένοι'
       +(extT>0?' · +'+fmt(extT)+' extras':'')+'</div></div>'
 
       +badge
