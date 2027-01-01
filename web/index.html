@@ -7747,7 +7747,7 @@ function finNav(d){
 }
 /* επιλογή χρονιάς (δουλεύει και στο «Μήνας» και στο «Έτος») */
 function finSetYear(v){ var y=parseInt(v,10); if(!y) return; finPerY=y; renderFinSummary(); finRefreshView(); }
-function finRefreshView(){ try{ if(finView==='an') renderAnalysis(); }catch(e){ console.warn(e); } }
+function finRefreshView(){ try{ if(finView==='an') renderAnalysis(); else { renderExp(); renderIncome(); } }catch(e){ console.warn(e); } }
 function fillFinYear(){
   var el=document.getElementById('fin-ysel'); if(!el) return;
   var minY=CY-1, see=function(d){ var y=parseInt(String(d||'').slice(0,4),10); if(y>2000&&y<minY) minY=y; };
@@ -8269,8 +8269,11 @@ function setEV(v){
 }
 
 function filterFin(arr,view,fromId,toId){
-  if(view==='month') return arr.filter(function(e){return parseInt(e.month)===CM;});
-  if(view==='year')  return arr.filter(function(e){return e.date&&e.date.startsWith(CY);});
+  /* ακολουθεί τον μήνα/χρονιά που έχεις επιλέξει επάνω στα Οικονομικά */
+  var M=(typeof finPerM!=='undefined')?finPerM:CM, Y=(typeof finPerY!=='undefined')?finPerY:CY;
+  if(view==='month'){ var pre=Y+'-'+(M<9?'0':'')+(M+1);
+    return arr.filter(function(e){ var d=String(e.date||''); if(/^\d{4}-\d{2}/.test(d)) return d.indexOf(pre)===0; return parseInt(e.month)===M && Y===CY; }); }
+  if(view==='year')  return arr.filter(function(e){return e.date&&String(e.date).indexOf(String(Y))===0;});
   if(view==='range'){
     var f=document.getElementById(fromId).value;
     var t=document.getElementById(toId).value;
@@ -8291,7 +8294,7 @@ function renderIncome(){
   else if(incView==='year') autoTot=calcAutoInc(undefined,CY+'');
   else if(incView==='range')autoTot=calcAutoInc(undefined,undefined,document.getElementById('inc-from').value,document.getElementById('inc-to').value);
   else                      autoTot=calcAutoInc();
-  var lbl=incView==='month'?MNF[CM]:incView==='year'?CY+'':incView==='range'?'Εύρος':'Σύνολο';
+  var lbl=incView==='month'?MNF[finPerM]+' '+finPerY:incView==='year'?finPerY+'':incView==='range'?'Εύρος':'Σύνολο';
   document.getElementById('kr-inc').innerHTML=
     '<div class="kc kg"><div class="kl">Σύνολο ('+lbl+')</div><div class="kv">'+fmt(manTot+autoTot)+'</div></div>'
     +'<div class="kc kg"><div class="kl">Συντ. &amp; Εκτ.</div><div class="kv">'+fmt(autoTot)+'</div></div>'
@@ -8310,7 +8313,7 @@ function renderIncome(){
 function renderExp(){
   var fil=filterFin(expenses,expView,'exp-from','exp-to');
   var tot=fil.reduce(function(s,e){return s+e.amt;},0);
-  var lbl=expView==='month'?MNF[CM]:expView==='year'?CY+'':expView==='range'?'Εύρος':'Σύνολο';
+  var lbl=expView==='month'?MNF[finPerM]+' '+finPerY:expView==='year'?finPerY+'':expView==='range'?'Εύρος':'Σύνολο';
   document.getElementById('kr-exp').innerHTML=
     '<div class="kc kred"><div class="kl">Έξοδα ('+lbl+')</div><div class="kv">'+fmt(tot)+'</div><div class="ks">'+fil.length+' καταχ.</div></div>'
     +'<div class="kc ka"><div class="kl">Μέσο</div><div class="kv">'+(fil.length?fmt(Math.round(tot/fil.length)):fmt(0))+'</div></div>'
