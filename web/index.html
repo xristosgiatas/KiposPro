@@ -5601,6 +5601,162 @@ function pbPush(){
 setTimeout(pbPush,6000);
 setInterval(pbPush,10000);
 
+/* ===== ΡΑΔΙΟΦΩΝΟ =====
+   Παίζει μέσα στην εφαρμογή (δεν φεύγεις → το GPS συνεχίζει).
+   Τα links βρίσκονται αυτόματα από τον δημόσιο κατάλογο radio-browser και κρατιούνται.
+   Αν κάποιος σταθμός δεν παίζει, μπορείς να βάλεις δικό σου link. */
+var RD_ST=[
+  {id:'sfera', name:'Sfera 102.2', sub:'Ελληνικά', freq:'102', q:['Sfera 102.2','Sfera']},
+  {id:'lampsi',name:'Λάμψη 92.3', sub:'Ελληνικά', freq:'92', q:['Lampsi 92.3','Λάμψη','Lampsi']},
+  {id:'dromos',name:'Δρόμος 89.8',sub:'Ελληνικά', freq:'89', q:['Dromos 89.8','Δρόμος','Dromos']},
+  {id:'deejay',name:'Athens DeeJay 95.2',sub:'Pop',freq:'95', q:['Athens DeeJay','Athens Dee Jay','DeeJay 95.2']},
+  {id:'easy',  name:'Easy 97.2',  sub:'Pop',      freq:'97', q:['Easy 97.2','Easy 972']},
+  {id:'music', name:'Music 89.2', sub:'Pop',      freq:'89', q:['Music 89.2','Music 892']}
+];
+var RD_API=['de1','nl1','fi1','at1'];
+var _rd={a:null,st:null,cands:[],ci:0,tries:0,state:'stop'};
+function rdLS(k,v){ try{ if(v===undefined) return localStorage.getItem(k); if(v===null) localStorage.removeItem(k); else localStorage.setItem(k,v); }catch(e){ return null; } }
+function rdAudio(){
+  if(_rd.a) return _rd.a;
+  var a=new Audio(); a.preload='none'; a.volume=parseFloat(rdLS('kp_rd_vol')||'0.8');
+  a.addEventListener('playing',function(){ _rd.state='play'; _rd.tries=0; rdBar(); });
+  a.addEventListener('waiting',function(){ if(_rd.state!=='stop'){ _rd.state='load'; rdBar(); } });
+  a.addEventListener('error',function(){ if(_rd.state!=='stop') rdNext(); });
+  a.addEventListener('stalled',function(){ if(_rd.state==='play') setTimeout(function(){ if(_rd.state!=='stop'&&a.paused===false&&a.readyState<3) rdRetry(); },4000); });
+  _rd.a=a; return a;
+}
+function rdFetchJSON(path,i){
+  i=i||0; if(i>=RD_API.length) return Promise.reject(new Error('no api'));
+  return fetch('https://'+RD_API[i]+'.api.radio-browser.info/json/'+path,{cache:'no-store'})
+    .then(function(r){ if(!r.ok) throw new Error(r.status); return r.json(); })
+    .catch(function(){ return rdFetchJSON(path,i+1); });
+}
+function rdResolve(st){
+  var custom=rdLS('kp_rd_custom_'+st.id);
+  if(custom) return Promise.resolve([custom]);
+  var c=null; try{ c=JSON.parse(rdLS('kp_rd_c_'+st.id)||'null'); }catch(e){}
+  if(c&&c.t>Date.now()-7*864e5&&c.u&&c.u.length) return Promise.resolve(c.u);
+  var out=[], qi=0;
+  function step(){
+    if(qi>=st.q.length) return Promise.resolve(out);
+    var q=st.q[qi++];
+    return rdFetchJSON('stations/search?name='+encodeURIComponent(q)+'&countrycode=GR&hidebroken=true&order=votes&reverse=true&limit=15').then(function(L){
+      (L||[]).forEach(function(s){
+        var u=String(s.url_resolved||s.url||'');
+        if(!/^https:/i.test(u)) return;                    /* μόνο ασφαλή links (αλλιώς ο browser τα μπλοκάρει) */
+        var nm=String(s.name||'');
+        if(st.freq && nm.indexOf(st.freq)<0 && qi===1) return; /* το 1ο ψάξιμο πρέπει να έχει και τη συχνότητα */
+        if(/hall of fame|trap|laika|λαϊκά|xmas|christmas/i.test(nm) && st.id!=='lampsi') return;
+        if(out.indexOf(u)<0) out.push(u);
+      });
+      return out.length>=2?out:step();
+    }).catch(function(){ return out.length?out:step(); });
+  }
+  return step().then(function(u){ if(u.length) rdLS('kp_rd_c_'+st.id,JSON.stringify({t:Date.now(),u:u})); return u; });
+}
+function rdPlay(id){
+  var st=RD_ST.find(function(s){ return s.id===id; }); if(!st) return;
+  var a=rdAudio();
+  if(_rd.st&&_rd.st.id===id&&_rd.state!=='stop'){ rdToggle(); return; }
+  _rd.st=st; _rd.state='load'; _rd.ci=0; _rd.tries=0; rdLS('kp_rd_last',id); rdBar(); rdSheetRefresh();
+  try{ a.pause(); }catch(e){}
+  rdResolve(st).then(function(u){
+    if(_rd.st!==st) return;
+    if(!u.length){ _rd.state='stop'; rdBar(); toast('Δεν βρέθηκε link για '+st.name+' — βάλε δικό σου από το ⚙'); return; }
+    _rd.cands=u; rdStart();
+  });
+  try{ if('mediaSession' in navigator){ navigator.mediaSession.metadata=new MediaMetadata({title:st.name,artist:'KiposPro · Ραδιόφωνο'});
+    navigator.mediaSession.setActionHandler('play',function(){ rdToggle(true); }); navigator.mediaSession.setActionHandler('pause',function(){ rdToggle(false); });
+    navigator.mediaSession.setActionHandler('stop',rdStop); } }catch(e){}
+}
+function rdStart(){
+  var a=rdAudio(), u=_rd.cands[_rd.ci]; if(!u){ rdFail(); return; }
+  a.src=u; var p=a.play(); if(p&&p.catch) p.catch(function(err){ if(err&&err.name==='NotAllowedError'){ _rd.state='pause'; rdBar(); } else rdNext(); });
+}
+function rdNext(){ _rd.ci++; if(_rd.ci<_rd.cands.length) rdStart(); else rdFail(); }
+function rdRetry(){ if(++_rd.tries>3){ rdFail(); return; } _rd.state='load'; rdBar(); rdStart(); }
+function rdFail(){
+  var st=_rd.st; _rd.state='stop'; rdBar(); if(st) rdLS('kp_rd_c_'+st.id,null);
+  toast((st?st.name:'Ο σταθμός')+' δεν παίζει τώρα. Δοκίμασε ξανά ή βάλε δικό σου link (⚙).');
+}
+function rdToggle(force){
+  var a=rdAudio(); if(!_rd.st) return;
+  var play=force!=null?force:(_rd.state!=='play'&&_rd.state!=='load');
+  if(play){ _rd.state='load'; rdBar(); var p=a.play(); if(p&&p.catch) p.catch(function(){ rdStart(); }); }
+  else { a.pause(); _rd.state='pause'; rdBar(); }
+  rdSheetRefresh();
+}
+function rdStop(){ var a=rdAudio(); try{ a.pause(); a.removeAttribute('src'); a.load(); }catch(e){} _rd.state='stop'; _rd.st=null; rdBar(); rdSheetRefresh(); }
+function rdVol(v){ var a=rdAudio(); a.volume=Math.max(0,Math.min(1,parseFloat(v)||0)); rdLS('kp_rd_vol',String(a.volume)); }
+function rdCustom(id){
+  var st=RD_ST.find(function(s){ return s.id===id; }); if(!st) return;
+  var cur=rdLS('kp_rd_custom_'+id)||'';
+  var u=prompt('Link ζωντανής μετάδοσης για '+st.name+' (πρέπει να ξεκινά με https://).\nΆφησέ το κενό για αυτόματη αναζήτηση.',cur);
+  if(u===null) return; u=u.trim();
+  if(u && !/^https:\/\//i.test(u)){ alert('Το link πρέπει να ξεκινά με https://'); return; }
+  rdLS('kp_rd_custom_'+id,u||null); rdLS('kp_rd_c_'+id,null); toast(u?'✓ Αποθηκεύτηκε':'✓ Αυτόματη αναζήτηση'); rdSheetRefresh();
+}
+/* ---- παράθυρο σταθμών ---- */
+function rdSheet(){
+  var ov=document.getElementById('rd-ov'); if(ov){ ov.remove(); return; }
+  ov=document.createElement('div'); ov.id='rd-ov';
+  ov.style.cssText='position:fixed;inset:0;z-index:950;background:rgba(18,40,31,.45);display:flex;align-items:flex-end;justify-content:center';
+  ov.onclick=function(e){ if(e.target===ov) ov.remove(); };
+  document.body.appendChild(ov); rdSheetRefresh();
+}
+function rdSheetRefresh(){
+  var ov=document.getElementById('rd-ov'); if(!ov) return;
+  var vol=_rd.a?_rd.a.volume:parseFloat(rdLS('kp_rd_vol')||'0.8');
+  var grp=function(sub){ return RD_ST.filter(function(s){ return s.sub===sub; }).map(function(s){
+    var on=_rd.st&&_rd.st.id===s.id&&_rd.state!=='stop', ic=on?(_rd.state==='load'?'⏳':(_rd.state==='play'?'⏸':'▶')):'▶';
+    return '<div style="position:relative"><button onclick="rdPlay(\''+s.id+'\')" style="width:100%;min-height:62px;border-radius:14px;border:1.5px solid '+(on?'#2C4A3A':'var(--brd)')+';background:'+(on?'#2C4A3A':'var(--paper,#fff)')+';color:'+(on?'#fff':'var(--tx)')+';font:inherit;font-size:15px;font-weight:800;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;padding:0 30px">'+ic+' '+s.name+'</button>'
+      +'<button onclick="rdCustom(\''+s.id+'\')" aria-label="Link σταθμού" title="Δικό μου link" style="position:absolute;top:4px;right:4px;width:26px;height:26px;border:0;border-radius:8px;background:transparent;color:'+(on?'#CFE3D6':'var(--tx2)')+';font-size:12px;cursor:pointer">⚙</button></div>'; }).join(''); };
+  ov.innerHTML='<div style="width:100%;max-width:520px;background:var(--paper,#fff);border-radius:22px 22px 0 0;padding:12px 16px calc(env(safe-area-inset-bottom) + 18px)">'
+    +'<div style="width:40px;height:5px;border-radius:3px;background:#D8D3C7;margin:0 auto 12px"></div>'
+    +'<div style="display:flex;align-items:center;margin-bottom:10px"><b style="flex:1;font-size:18px">📻 Ραδιόφωνο</b><button onclick="document.getElementById(\'rd-ov\').remove()" aria-label="Κλείσιμο" style="width:40px;height:40px;border:0;border-radius:50%;background:#EEEAE0;font-size:18px;cursor:pointer">×</button></div>'
+    +'<div style="font:700 10.5px var(--mono);letter-spacing:.06em;color:var(--tx2);margin:4px 0 6px">ΕΛΛΗΝΙΚΑ</div><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">'+grp('Ελληνικά')+'</div>'
+    +'<div style="font:700 10.5px var(--mono);letter-spacing:.06em;color:var(--tx2);margin:12px 0 6px">POP</div><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">'+grp('Pop')+'</div>'
+    +'<div style="display:flex;align-items:center;gap:10px;margin-top:14px"><span aria-hidden="true">🔈</span><input type="range" min="0" max="1" step="0.05" value="'+vol+'" oninput="rdVol(this.value)" aria-label="Ένταση" style="flex:1"><span aria-hidden="true">🔊</span></div>'
+    +(_rd.st&&_rd.state!=='stop'?'<button onclick="rdStop()" style="margin-top:12px;width:100%;min-height:46px;border-radius:12px;border:1.5px solid var(--brd);background:transparent;font:inherit;font-weight:700;cursor:pointer">■ Σταμάτημα</button>':'')
+    +'</div>';
+}
+/* ---- μπάρα που παίζει ---- */
+function rdBar(){
+  var b=document.getElementById('rd-bar');
+  if(!document.getElementById('rd-css')){ var cs=document.createElement('style'); cs.id='rd-css'; cs.textContent='body.rd-on #fab-btn,body.rd-on #fab-menu{transform:translateY(-58px)}'; document.head.appendChild(cs); }
+  var showing=!!(_rd.st&&_rd.state!=='stop');
+  document.body.classList.toggle('rd-on', showing && (document.body.classList.contains('mob-mode')||window.innerWidth<900));
+  if(!showing){ if(b) b.remove(); rdBtnState(); return; }
+  if(!b){ b=document.createElement('div'); b.id='rd-bar'; document.body.appendChild(b); }
+  var mob=document.body.classList.contains('mob-mode')||window.innerWidth<900;
+  b.style.cssText='position:fixed;z-index:940;'+(mob?'left:8px;right:8px;bottom:calc(env(safe-area-inset-bottom) + 70px);':'right:18px;bottom:18px;width:340px;')
+    +'height:48px;border-radius:14px;background:#2C4A3A;color:#fff;display:flex;align-items:center;gap:10px;padding:0 8px 0 14px;box-shadow:0 6px 18px rgba(0,0,0,.18);font-size:14px';
+  var ic=_rd.state==='load'?'⏳':(_rd.state==='play'?'⏸':'▶');
+  b.innerHTML='<span aria-hidden="true">📻</span><button onclick="rdSheet()" style="flex:1;text-align:left;border:0;background:none;color:#fff;font:inherit;font-weight:800;cursor:pointer;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+_rd.st.name+(_rd.state==='load'?' <span style="font-weight:500;opacity:.8">· σύνδεση…</span>':'')+'</button>'
+    +'<button onclick="rdToggle()" aria-label="'+(_rd.state==='play'?'Παύση':'Αναπαραγωγή')+'" style="width:40px;height:40px;border:0;border-radius:10px;background:rgba(255,255,255,.14);color:#fff;font-size:17px;cursor:pointer">'+ic+'</button>'
+    +'<button onclick="rdStop()" aria-label="Σταμάτημα" style="width:36px;height:40px;border:0;background:none;color:#fff;font-size:18px;cursor:pointer">✕</button>';
+  rdBtnState();
+}
+function rdBtnState(){ var on=_rd.st&&_rd.state!=='stop'; var m=document.getElementById('rd-btn-m'); if(m) m.style.background=on?'#EF9F27':'rgba(255,255,255,.16)'; var d=document.getElementById('rd-btn-d'); if(d){ d.style.background=on?'#E6EFE8':'transparent'; d.style.borderColor=on?'#2F6B4F':''; } }
+function rdInit(){
+  if(document.getElementById('rd-btn-m')) return;
+  var bar=document.getElementById('mob-bar');
+  if(bar){ var b=document.createElement('button'); b.id='rd-btn-m'; b.className='rd-btn'; b.setAttribute('aria-label','Ραδιόφωνο'); b.onclick=rdSheet;
+    b.style.cssText='width:40px;height:40px;border:0;border-radius:11px;background:rgba(255,255,255,.16);color:#fff;font-size:19px;cursor:pointer;flex-shrink:0';
+    b.textContent='📻'; bar.appendChild(b); }
+  var tries=0;
+  (function addSb(){
+    if(document.getElementById('rd-btn-d')) return;
+    var anchor=document.querySelector('.sb .sb3-new')||document.querySelector('.sb .sb-nav');
+    if(!anchor){ if(++tries<20) setTimeout(addSb,500); return; }
+    var d=document.createElement('button'); d.id='rd-btn-d'; d.className='rd-btn'; d.onclick=rdSheet; d.title='Ραδιόφωνο';
+    d.innerHTML='<span aria-hidden="true">📻</span> Ραδιόφωνο';
+    d.style.cssText='display:flex;align-items:center;gap:8px;width:100%;min-height:40px;margin:8px 0 4px;padding:0 12px;border:1.5px solid var(--brd);border-radius:12px;background:transparent;color:var(--tx);font:inherit;font-size:14px;font-weight:700;cursor:pointer';
+    anchor.parentNode.insertBefore(d, anchor.nextSibling);
+  })();
+}
+setTimeout(function(){ try{ rdInit(); }catch(e){ console.warn('radio',e); } },800);
+
 /* ===== NAV ===== */
 var PAGE_TITLES={msg:'Μηνύματα σε πελάτες',perf:'Απόδοση κήπων',viva:'Viva',rem:'Υπενθυμίσεις',mydata:'myDATA',today:'Σήμερα',owed:'Οφειλές',more:'Περισσότερα',clients:'Συντηρήσεις',ekta:'Κατασκευές/Καθαρισμοί',pelat:'Πελατολόγιο',fin:'Οικονομικά',docs:'Τιμολόγια',quote:'Προσφορά',reports:'Αναφορές',supply:'Αναλώσιμα',map:'Χάρτης',plants:'Φυτά',design:'Σχέδιο Κήπου',appts:'Δουλειές',archive:'Αρχείο',detail:'Πελάτης',edet:'Έκτακτη'};
 
