@@ -470,6 +470,7 @@ a{color:var(--g)}a:hover{color:var(--red)}
 
 
 /* ── ΟΙΚΟΝΟΜΙΚΑ: σύνοψη & όψεις ── */
+.f2t{width:100%;border-collapse:collapse;font-size:13.5px}.f2t td{padding:7px 0;border-bottom:1px solid #F0ECE3}.f2t td.n{text-align:right;font-weight:700;white-space:nowrap;padding-left:10px}.f2t td.d{text-align:right;font-size:11.5px;font-weight:700;white-space:nowrap;padding-left:8px;width:52px}.f2t tr.f2g td{font-weight:800;padding-top:12px;border-bottom:1px solid var(--brd)}.f2t tr.f2h td{font:700 10.5px var(--mono);color:var(--tx2);letter-spacing:.06em}.f2t tr.f2tot td{border:0;font-size:15px}.f2t tr[onclick]:hover td{background:#FAF7F0}
 .f-per{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:1rem;flex-wrap:wrap}
 .f-per .seg{margin:0;max-width:230px;min-width:170px}
 .f-mnav{display:flex;align-items:center;gap:8px}
@@ -1174,10 +1175,12 @@ body.d-fs #d-row-zones .zone-btn{padding:4px 9px;font-size:11.5px}
     </div>
     <div class="f-sum" id="fin-sum"></div>
     <div class="f-view">
+      <button class="f-vb" id="fv-sum" onclick="setFinView('sum')">Σύνοψη</button>
       <button class="f-vb on" id="fv-mov" onclick="setFinView('mov')">Κινήσεις</button>
       <button class="f-vb" id="fv-an" onclick="setFinView('an')">Ανάλυση</button>
       <button class="f-vb" id="fv-kp" onclick="setFinView('kp')">Κέρδος</button>
     </div>
+    <div id="fin-v-sum" style="display:none"></div>
     <div id="fin-v-an" style="display:none"><div id="analysis-wrap"></div></div>
     <div id="fin-v-kp" style="display:none"></div>
     <div id="fin-v-mov">
@@ -1242,8 +1245,12 @@ body.d-fs #d-row-zones .zone-btn{padding:4px 9px;font-size:11.5px}
         <div class="f2">
           <div class="frm"><label>Κατηγορία</label>
             <select id="e-cat">
-              <option>Καύσιμα</option><option>Εξοπλισμός</option><option>Φυτά</option>
-              <option>Εργατικά</option><option>Φάρμακα</option><option>Λιπάσματα</option><option>Άλλο</option>
+              <optgroup label="🚐 Όχημα"><option>Καύσιμα</option><option>Service & λάστιχα</option><option>Διόδια & στάθμευση</option></optgroup>
+              <optgroup label="🔧 Εξοπλισμός"><option value="Εξοπλισμός">Μηχανήματα</option><option value="Αναλώσιμα">Ανταλλακτικά & αναλώσιμα</option><option>Επισκευές</option></optgroup>
+              <optgroup label="🌱 Υλικά πελατών"><option>Φυτά</option><option>Λιπάσματα</option><option>Φάρμακα</option><option value="Άρδευση">Υλικά άρδευσης</option><option>Χώμα & χαλίκι</option></optgroup>
+              <optgroup label="👷 Προσωπικό"><option value="Εργατικά">Μεροκάματα</option><option>Ασφαλιστικά</option></optgroup>
+              <optgroup label="🏢 Διοίκηση"><option>Λογιστής</option><option>Τηλέφωνα</option><option value="Συνδρομές">Συνδρομές & εφαρμογές</option><option>Διαφήμιση</option><option value="Τράπεζα">Τράπεζα & προμήθειες</option></optgroup>
+              <optgroup label="🧾 Άλλα"><option>Φόροι & τέλη</option><option>Άλλο</option></optgroup>
             </select>
           </div>
           <div class="frm"><label>Ημερομηνία</label><input id="e-date" type="date"></div>
@@ -4399,14 +4406,15 @@ function fabOpen(on){
   m.style.display=o?'flex':'none'; sh.style.display=o?'block':'none'; b.style.transform=o?'rotate(45deg)':''; b.style.background=o?'#12281F':'#2D6B4C';
 }
 function fabExp(){
-  var cats=['Καύσιμα','Εξοπλισμός','Φυτά','Εργατικά','Φάρμακα','Λιπάσματα','Άλλο'];
+  var fq=f2Frequent();
   openM('Νέο έξοδο',
-    '<div class="frm"><label>Ποσό (€)</label><input id="fx-amt" type="number" min="0" inputmode="decimal" placeholder="0" style="font-size:26px;font-weight:800;height:56px"></div>'
-    +'<div class="frm"><label>Περιγραφή</label><input id="fx-desc" placeholder="π.χ. Βενζίνη θαμνοκοπτικού"></div>'
-    +'<div class="frm"><label>Κατηγορία</label><div id="fx-cats" style="display:flex;flex-wrap:wrap;gap:6px">'+cats.map(function(c,i){ return '<button type="button" data-c="'+c+'" onclick="fxCat(this)" style="height:38px;padding:0 13px;border-radius:999px;border:1px solid '+(i?'var(--brd)':'#1D4632')+';background:'+(i?'var(--paper,#fff)':'#1D4632')+';color:'+(i?'var(--tx)':'#fff')+';font:inherit;font-size:13.5px;font-weight:700;cursor:pointer">'+c+'</button>'; }).join('')+'</div></div>'
+    (fq.length?'<div class="frm"><label>Συχνά</label><div style="display:flex;flex-wrap:wrap;gap:6px">'+fq.map(function(f,i){ return '<button type="button" onclick="f2Quick('+i+')" style="min-height:40px;padding:0 12px;border-radius:12px;border:1.5px solid var(--brd);background:var(--paper,#fff);font:inherit;font-size:13px;font-weight:700;cursor:pointer">'+kpCat(f.cat).icon+' '+fwEsc(f.desc||kpCatLabel(f.cat))+' '+fmt(f.amt)+'</button>'; }).join('')+'</div></div>':'')
+    +'<div class="frm"><label>Ποσό (€)</label><input id="fx-amt" type="number" min="0" inputmode="decimal" placeholder="0" style="font-size:26px;font-weight:800;height:56px"></div>'
+    +'<div class="frm"><label>Περιγραφή</label><input id="fx-desc" placeholder="π.χ. ΕΚΟ Αλίμου, μεσινέζα 3mm…"></div>'
+    +'<div class="frm"><label>Κατηγορία</label><div id="fx-cats">'+f2CatGrid('Καύσιμα')+'</div></div>'
     +'<div class="frm"><label>Ημερομηνία</label><input id="fx-date" type="date" value="'+toLocalISO(new Date())+'"></div>',
     '<button class="btn btn-out btn-sm" onclick="closeM()">Άκυρο</button><button class="btn btn-r" onclick="fxSave()">Αποθήκευση εξόδου</button>');
-  window._fxCat=cats[0]; setTimeout(function(){ var a=document.getElementById('fx-amt'); if(a) a.focus(); },150);
+  window._fxCat='Καύσιμα'; setTimeout(function(){ var a=document.getElementById('fx-amt'); if(a) a.focus(); },150);
 }
 function fxCat(b){ window._fxCat=b.getAttribute('data-c'); [].forEach.call(document.querySelectorAll('#fx-cats button'),function(x){ var on=x===b; x.style.background=on?'#1D4632':'var(--paper,#fff)'; x.style.color=on?'#fff':'var(--tx)'; x.style.borderColor=on?'#1D4632':'var(--brd)'; }); }
 function fxSave(){
@@ -7730,7 +7738,7 @@ function delEkta(id){
 }
 
 /* ═══ ΟΙΚΟΝΟΜΙΚΑ: περίοδος & όψη ═══ */
-var finPeriod='month', finView='mov', finPerM=CM, finPerY=CY;
+var finPeriod='month', finView='sum', finPerM=CM, finPerY=CY;
 
 function setFinPeriod(p){
   finPeriod=p;
@@ -7747,7 +7755,7 @@ function finNav(d){
 }
 /* επιλογή χρονιάς (δουλεύει και στο «Μήνας» και στο «Έτος») */
 function finSetYear(v){ var y=parseInt(v,10); if(!y) return; finPerY=y; renderFinSummary(); finRefreshView(); }
-function finRefreshView(){ try{ if(finView==='an') renderAnalysis(); else { renderExp(); renderIncome(); } }catch(e){ console.warn(e); } }
+function finRefreshView(){ try{ if(finView==='an') renderAnalysis(); else if(finView==='sum') renderFinSum(); else { renderExp(); renderIncome(); } }catch(e){ console.warn(e); } }
 function fillFinYear(){
   var el=document.getElementById('fin-ysel'); if(!el) return;
   var minY=CY-1, see=function(d){ var y=parseInt(String(d||'').slice(0,4),10); if(y>2000&&y<minY) minY=y; };
@@ -7767,6 +7775,9 @@ function setFinView(v){
   document.getElementById('fin-v-an').style.display=v==='an'?'block':'none';
   var kb=document.getElementById('fv-kp'), kv=document.getElementById('fin-v-kp');
   if(kb) kb.classList.toggle('on',v==='kp'); if(kv) kv.style.display=v==='kp'?'block':'none';
+  var sb=document.getElementById('fv-sum'), sv=document.getElementById('fin-v-sum');
+  if(sb) sb.classList.toggle('on',v==='sum'); if(sv) sv.style.display=v==='sum'?'block':'none';
+  if(v==='sum') renderFinSum();
   if(v==='an') renderAnalysis();
   if(v==='kp') renderKerdos();
 }
@@ -7815,7 +7826,7 @@ function renderFinSummary(){
     +'<div class="f-sc"><div class="f-sc-l">Έξοδα</div>'
     +'<div class="f-sc-v sm'+(t.exp?' r':'')+'">'+fmt(t.exp)+'</div>'
     +'<div class="f-sc-s">'+(t.nExp?t.nExp+' καταχωρήσε'+(t.nExp===1?'η':'ις'):'κανένα έξοδο')+'</div></div>';
-  try{ if(finView==='kp') renderKerdos(); }catch(e){ console.warn('kerdos',e); }
+  try{ if(finView==='kp') renderKerdos(); if(finView==='sum') renderFinSum(); }catch(e){ console.warn('kerdos',e); }
 }
 
 /* ===== ΚΕΡΔΟΣ (καρτέλα στα Οικονομικά) =====
@@ -7971,8 +7982,10 @@ function renderKerdos(){
 
   /* 2 · πού πήγαν τα λεφτά */
   var mat=0; KP_MAT.forEach(function(k){ mat+=r.cats[k]||0; }); var matAll=mat+(r.cats['Υλικά έκτακτων']||0);
-  var segs=[['Καύσιμα',r.cats['Καύσιμα']||0,'#BA7517'],['Εξοπλισμός',r.cats['Εξοπλισμός']||0,'#3C6A88'],['Υλικά',matAll,'#3B6D11'],
-    ['Άλλα έξοδα',r.run-(r.cats['Καύσιμα']||0)-(r.cats['Εξοπλισμός']||0)-matAll,'#8A8272'],['Πάγια',r.fixed,'#6B4E9B'],['Μεροκάματα',r.wage,'#993556'],['Μένει',Math.max(0,r.left),'#2F6B4F']]
+  var gsum=function(gid){ return Object.keys(r.cats).reduce(function(s2,k){ return s2+((k!=='Υλικά έκτακτων'&&kpCat(k).g.id===gid)?r.cats[k]:0); },0); };
+  var vehS=gsum('veh'), eqS=gsum('eq');
+  var segs=[['Όχημα',vehS,'#BA7517'],['Εξοπλισμός',eqS,'#3C6A88'],['Υλικά',matAll,'#3B6D11'],
+    ['Άλλα έξοδα',r.run-vehS-eqS-matAll,'#8A8272'],['Πάγια',r.fixed,'#6B4E9B'],['Μεροκάματα',r.wage,'#993556'],['Μένει',Math.max(0,r.left),'#2F6B4F']]
     .filter(function(s){ return s[1]>0.5; });
   var base=Math.max(r.inc, r.oper+r.wage)||1;
   h+='<div style="'+card+'">'+sec('Πού πήγαν τα λεφτά','<span style="font-size:13px;color:var(--tx2)">έσοδα '+fwR(r.inc)+'</span>');
@@ -8130,6 +8143,164 @@ function fwDupOk(desc){
   return confirm('Το «'+hit.name+'» είναι ήδη στα Πάγια και μετράει αυτόματα.\n\nΑν το περάσεις και εδώ θα μετρηθεί δύο φορές.\n\nΘέλεις σίγουρα να το περάσεις ως έξοδο;');
 }
 
+/* ===== ΟΙΚΟΝΟΜΙΚΑ v2: κατηγορίες σε ομάδες · Σύνοψη · ανάλυση κατηγορίας · εξαγωγή =====
+   Τα αποθηκευμένα ονόματα κατηγοριών ΔΕΝ αλλάζουν (π.χ. «Εργατικά» φαίνεται ως «Μεροκάματα»). */
+var KP_EXP_GROUPS=[
+  {id:'veh',name:'Όχημα',icon:'🚐',col:'#BA7517',cats:[['Καύσιμα','⛽'],['Service & λάστιχα','🔩'],['Διόδια & στάθμευση','🅿️']]},
+  {id:'eq', name:'Εξοπλισμός',icon:'🔧',col:'#3C6A88',cats:[['Εξοπλισμός','🛠','Μηχανήματα'],['Αναλώσιμα','🧵','Ανταλλακτικά & αναλώσιμα'],['Επισκευές','🪛']]},
+  {id:'mat',name:'Υλικά πελατών',icon:'🌱',col:'#3B6D11',cats:[['Φυτά','🌿'],['Λιπάσματα','🧪'],['Φάρμακα','💊'],['Άρδευση','💧','Υλικά άρδευσης'],['Χώμα & χαλίκι','🪨']]},
+  {id:'ppl',name:'Προσωπικό',icon:'👷',col:'#993556',cats:[['Εργατικά','👷','Μεροκάματα'],['Ασφαλιστικά','🛡']]},
+  {id:'adm',name:'Διοίκηση',icon:'🏢',col:'#6B4E9B',cats:[['Λογιστής','📒'],['Τηλέφωνα','📞'],['Συνδρομές','💻','Συνδρομές & εφαρμογές'],['Διαφήμιση','📣'],['Τράπεζα','🏦','Τράπεζα & προμήθειες']]},
+  {id:'tax',name:'Φόροι & τέλη',icon:'🧾',col:'#8A5A2B',cats:[['Φόροι & τέλη','🧾']]},
+  {id:'oth',name:'Άλλο',icon:'⋯',col:'#5F5E5A',cats:[['Άλλο','⋯']]}
+];
+var KP_CAT={}; KP_EXP_GROUPS.forEach(function(g){ g.cats.forEach(function(c){ KP_CAT[c[0]]={v:c[0],icon:c[1],label:c[2]||c[0],g:g}; if(typeof CC!=='undefined'&&!CC[c[0]]) CC[c[0]]=g.col; }); });
+KP_MAT=['Φυτά','Λιπάσματα','Φάρμακα','Άρδευση','Χώμα & χαλίκι'];
+function kpCat(name){ return KP_CAT[name]||{v:name||'Άλλο',icon:'⋯',label:name||'Άλλο',g:KP_EXP_GROUPS[KP_EXP_GROUPS.length-1]}; }
+function kpCatLabel(name){ return kpCat(name).label; }
+var _fc=null; /* ανοιχτή ανάλυση κατηγορίας */
+
+/* έσοδα & έξοδα μιας περιόδου, ανά γραμμή */
+function f2Calc(M,Y){
+  var r=fwCalcFor(M,Y), inc=fwIncFor(M,Y), lines={inc:{},exp:{},grp:{}};
+  lines.inc['Συντηρήσεις']=inc.maint; lines.inc['Έκτακτες']=inc.ekta;
+  (incomes||[]).forEach(function(e){ if(fwInPer(e,M,Y)){ var k=e.cat||'Λοιπά έσοδα'; lines.inc[k]=(lines.inc[k]||0)+(parseFloat(e.amt)||0); } });
+  (expenses||[]).forEach(function(e){ if(!fwInPer(e,M,Y)) return; var k=e.cat||'Άλλο', a=parseFloat(e.amt)||0; lines.exp[k]=(lines.exp[k]||0)+a; var g=kpCat(k).g.id; lines.grp[g]=(lines.grp[g]||0)+a; });
+  if(inc.emat){ lines.exp['Υλικά έκτακτων']=(lines.exp['Υλικά έκτακτων']||0)+inc.emat; lines.grp.mat=(lines.grp.mat||0)+inc.emat; }
+  /* πάγια μόνο σε περιόδους με κίνηση (όχι σε μήνες πριν αρχίσεις να χρησιμοποιείς την εφαρμογή) */
+  var anyMove=(inc.total>0)||Object.keys(lines.exp).length>0;
+  if(r.fixed&&anyMove){ lines.exp['Πάγια']=r.fixed; lines.grp.adm=(lines.grp.adm||0)+r.fixed; }
+  var tInc=Object.keys(lines.inc).reduce(function(s,k){return s+lines.inc[k];},0);
+  var tExp=Object.keys(lines.exp).reduce(function(s,k){return s+lines.exp[k];},0);
+  var nv=(visits||[]).filter(function(v){ return fwInPer({date:String(v.date||'').slice(0,10)},M,Y); }).length;
+  return {M:M,Y:Y,lines:lines,inc:tInc,exp:tExp,net:tInc-tExp,days:r.nDays,visits:nv,fuel:lines.exp['Καύσιμα']||0};
+}
+function f2Pct(cur,prev){ if(!prev||prev<0) return ''; var p=Math.round((cur-prev)/Math.abs(prev)*100); if(!isFinite(p)||p===0) return '<span style="color:var(--tx2)">0%</span>'; return (p>0?'▲':'▼')+Math.abs(p)+'%'; }
+function f2Col(cur,prev,good){ if(!prev||cur===prev) return 'var(--tx2)'; var up=cur>prev; return (up===good)?'var(--g)':'#A33A2B'; }
+function f2N(v){ return Math.round(v).toLocaleString('el-GR'); }
+
+function renderFinSum(){
+  var el=document.getElementById('fin-v-sum'); if(!el) return;
+  var M=finPeriod==='month'?finPerM:null, Y=finPerY;
+  var c=f2Calc(M,Y), p=f2Calc(M,Y-1);
+  var now=new Date(), ytd={inc:0,exp:0}, lastM=Y<now.getFullYear()?11:(Y===now.getFullYear()?now.getMonth():-1);
+  if(M!=null){ for(var m=0;m<=Math.min(M,lastM<0?M:lastM);m++){ var q=f2Calc(m,Y); ytd.inc+=q.inc; ytd.exp+=q.exp; } }
+  var lbl=M!=null?MNF[M]+' '+Y:String(Y), lblS=M!=null?KP_MN[M].toUpperCase():String(Y), lblP=M!=null?'ΠΕΡΣΙ':String(Y-1);
+  var margin=c.inc>0?Math.round(c.net/c.inc*100):0, pos=c.net>=0;
+  var h='<div style="background:'+(pos?'#2C4A3A':'#5A2B1E')+';color:#fff;border-radius:var(--rl2);padding:1rem 1.2rem;display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap;margin-bottom:1rem">'
+    +'<div><div style="font:700 10.5px var(--mono);letter-spacing:.08em;color:#A9C4B3">ΚΑΘΑΡΟ · '+lbl.toUpperCase()+'</div><div style="font-size:32px;font-weight:800">'+(pos?'+':'')+fmt(Math.round(c.net))+'</div>'
+    +'<div style="font-size:12.5px;font-weight:600;color:#CFE3D6">περιθώριο '+margin+'%'+(p.inc||p.exp?' · '+f2Pct(c.net,p.net)+' από '+(M!=null?'πέρσι':Y-1):'')+'</div></div>'
+    +(M!=null?'<div style="text-align:right;font-size:12px;font-weight:600;color:#CFE3D6">Από αρχή χρονιάς<br><b style="font-size:18px;color:#fff">'+((ytd.inc-ytd.exp)>=0?'+':'')+fmt(Math.round(ytd.inc-ytd.exp))+'</b></div>':'')
+    +'</div>';
+  var row=function(label,cur,prev,good,opts){ opts=opts||{};
+    return '<tr'+(opts.click?' onclick="'+opts.click+'" style="cursor:pointer"':'')+' class="'+(opts.g?'f2g':'')+'"><td>'+(opts.g?'':'<span style="display:inline-block;width:14px"></span>')+label+(opts.click?' <span style="color:var(--tx2);font-size:11px">›</span>':'')+'</td>'
+      +'<td class="n">'+f2N(cur)+'</td><td class="n" style="color:var(--tx2)">'+(prev?f2N(prev):'—')+'</td><td class="d" style="color:'+f2Col(cur,prev,good)+'">'+f2Pct(cur,prev)+'</td></tr>'; };
+  h+='<div style="background:var(--paper);border:1px solid var(--brd);border-radius:var(--rl2);padding:.6rem 1rem 1rem;margin-bottom:1rem;overflow-x:auto">'
+    +'<table class="f2t"><tr class="f2h"><td></td><td class="n">'+lblS+'</td><td class="n">'+lblP+'</td><td class="d"></td></tr>';
+  h+=row('Έσοδα',c.inc,p.inc,true,{g:1});
+  var ik=Object.keys(c.lines.inc).concat(Object.keys(p.lines.inc)).filter(function(k,i,a){ return a.indexOf(k)===i && ((c.lines.inc[k]||0)>0||(p.lines.inc[k]||0)>0); });
+  ik.sort(function(a,b){ return (c.lines.inc[b]||0)-(c.lines.inc[a]||0); }).forEach(function(k){ h+=row(fwEsc(k),c.lines.inc[k]||0,p.lines.inc[k]||0,true); });
+  h+=row('Έξοδα',c.exp,p.exp,false,{g:1});
+  KP_EXP_GROUPS.forEach(function(g){
+    var cg=c.lines.grp[g.id]||0, pg=p.lines.grp[g.id]||0; if(!cg&&!pg) return;
+    h+=row(g.icon+' '+g.name,cg,pg,false,{click:"f2Grp('"+g.id+"')"});
+    if(_f2Open===g.id){
+      var ks=Object.keys(c.lines.exp).concat(Object.keys(p.lines.exp)).filter(function(k,i,a){ return a.indexOf(k)===i && (k==='Πάγια'?g.id==='adm':(k==='Υλικά έκτακτων'?g.id==='mat':kpCat(k).g.id===g.id)); });
+      ks.sort(function(a,b){ return (c.lines.exp[b]||0)-(c.lines.exp[a]||0); }).forEach(function(k){
+        var real=!(k==='Πάγια'||k==='Υλικά έκτακτων');
+        h+='<tr'+(real?' onclick="fcOpen(\''+fwEsc(k).replace(/'/g,"\\'")+'\')" style="cursor:pointer"':(k==='Πάγια'?' onclick="setFinView(\'kp\')" style="cursor:pointer"':''))+'><td style="color:var(--tx2)"><span style="display:inline-block;width:30px"></span>'+kpCat(k).icon+' '+fwEsc(kpCatLabel(k))+(real||k==='Πάγια'?' <span style="font-size:11px">›</span>':'')+'</td><td class="n" style="font-weight:600">'+f2N(c.lines.exp[k]||0)+'</td><td class="n" style="color:var(--tx2)">'+((p.lines.exp[k]||0)?f2N(p.lines.exp[k]):'—')+'</td><td class="d" style="color:'+f2Col(c.lines.exp[k]||0,p.lines.exp[k]||0,false)+'">'+f2Pct(c.lines.exp[k]||0,p.lines.exp[k]||0)+'</td></tr>';
+      });
+    }
+  });
+  h+='<tr class="f2g f2tot"><td>Καθαρό</td><td class="n" style="color:'+(c.net>=0?'var(--g)':'#A33A2B')+'">'+f2N(c.net)+'</td><td class="n" style="color:var(--tx2)">'+((p.inc||p.exp)?f2N(p.net):'—')+'</td><td class="d" style="color:'+f2Col(c.net,p.net,true)+'">'+f2Pct(c.net,p.net)+'</td></tr></table>'
+    +'<div style="font-size:11.5px;color:var(--tx2);margin-top:8px">Πάτα μια ομάδα για να ανοίξει, και μια κατηγορία για πλήρη ανάλυση. Τα πάγια μοιράζονται αυτόματα σε κάθε μήνα.</div></div>';
+  var kc='background:var(--paper);border:1px solid var(--brd);border-radius:var(--rl2);padding:.7rem .9rem';
+  h+='<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px">'
+    +'<div style="'+kc+';cursor:pointer" onclick="fcOpen(\'Καύσιμα\')"><div style="font:700 10.5px var(--mono);color:var(--tx2)">ΚΑΥΣΙΜΑ / ΕΡΓΑΣΙΜΗ</div><b style="font-size:19px">'+(c.days?fmt(Math.round(c.fuel/c.days*10)/10):'—')+'</b></div>'
+    +'<div style="'+kc+'"><div style="font:700 10.5px var(--mono);color:var(--tx2)">ΚΟΣΤΟΣ / ΕΠΙΣΚΕΨΗ</div><b style="font-size:19px">'+(c.visits?fmt(Math.round(c.exp/c.visits*10)/10):'—')+'</b><div style="font-size:11px;color:var(--tx2)">'+c.visits+' επισκέψεις</div></div>'
+    +'<div style="'+kc+'"><div style="font:700 10.5px var(--mono);color:var(--tx2)">ΕΡΓΑΣΙΜΕΣ</div><b style="font-size:19px">'+c.days+'</b></div>'
+    +'<button onclick="f2Export()" style="'+kc+';text-align:left;cursor:pointer;font:inherit"><div style="font:700 10.5px var(--mono);color:var(--tx2)">ΓΙΑ ΤΟΝ ΛΟΓΙΣΤΗ</div><b style="font-size:16px;color:var(--g)">⬇ Excel '+lbl+'</b></button>'
+    +'</div>';
+  el.innerHTML=h;
+}
+var _f2Open='';
+function f2Grp(id){ _f2Open=_f2Open===id?'':id; renderFinSum(); }
+
+/* ---- ανάλυση κατηγορίας ---- */
+function fcOpen(cat,Y){ _fc={cat:cat,Y:Y||finPerY,q:''}; fcRender(); }
+function fcYear(d){ if(!_fc) return; _fc.Y+=d; fcRender(); }
+function fcRender(){
+  if(!_fc) return;
+  var cat=_fc.cat, Y=_fc.Y, info=kpCat(cat), now=new Date();
+  var inY=function(e,y,m){ return e.cat===cat && fwInPer(e,m==null?null:m,y); };
+  var sumY=function(y,m){ return (expenses||[]).reduce(function(s,e){ return s+(inY(e,y,m)?(parseFloat(e.amt)||0):0); },0); };
+  var tot=sumY(Y), prev=sumY(Y-1);
+  var lastM=Y<now.getFullYear()?11:(Y===now.getFullYear()?now.getMonth():-1), firstM=-1;
+  var incY=0, days=0, nv=0; for(var m=0;m<=lastM;m++){ var q=fwCalcFor(m,Y); incY+=q.inc; days+=q.nDays; if(firstM<0&&(q.inc>0||q.run>0||q.wage>0)) firstM=m; }
+  var months=firstM<0?0:(lastM-firstM+1); /* μέσος όρος μόνο από τον πρώτο μήνα με κίνηση */
+  nv=(visits||[]).filter(function(v){ return String(v.date||'').slice(0,4)===String(Y); }).length;
+  var bars=[], mx=1; for(var m2=0;m2<12;m2++){ var a=sumY(Y,m2), b=sumY(Y-1,m2); bars.push([a,b]); mx=Math.max(mx,a,b); }
+  var where={}; (expenses||[]).forEach(function(e){ if(!inY(e,Y)) return; var d=String(e.desc||'').trim(); if(!d||fwNorm(d)===fwNorm(cat)) d='(χωρίς περιγραφή)'; var k=d.split(/\s+/).slice(0,3).join(' '); where[k]=(where[k]||0)+(parseFloat(e.amt)||0); });
+  var wk=Object.keys(where).sort(function(a,b){ return where[b]-where[a]; }).slice(0,5);
+  var list=(expenses||[]).filter(function(e){ return inY(e,Y); }).sort(function(a,b){ return String(b.date||'').localeCompare(String(a.date||'')); });
+  var col=info.g.col, kc='background:var(--paper);border:1px solid var(--brd);border-radius:14px;padding:.7rem .9rem';
+  var h='<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px"><button class="btn btn-out btn-sm" onclick="fcYear(-1)">‹</button><b style="font-size:16px">'+Y+'</b><button class="btn btn-out btn-sm" onclick="fcYear(1)"'+(Y>=now.getFullYear()?' disabled':'')+'>›</button></div>'
+    +'<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px">'
+    +'<div style="'+kc+'"><div style="font:700 10.5px var(--mono);color:var(--tx2)">ΣΥΝΟΛΟ '+Y+'</div><b style="font-size:24px">'+fmt(Math.round(tot))+'</b><div style="font-size:12px;font-weight:700;color:'+f2Col(tot,prev,false)+'">'+(prev?f2Pct(tot,prev)+' από '+(Y-1):'—')+'</div></div>'
+    +'<div style="'+kc+'"><div style="font:700 10.5px var(--mono);color:var(--tx2)">Μ.Ο. ΜΗΝΑ</div><b style="font-size:24px">'+(months?fmt(Math.round(tot/months)):'—')+'</b><div style="font-size:12px;color:var(--tx2)">'+(incY?(Math.round(tot/incY*1000)/10).toString().replace('.',',')+'% του τζίρου':'')+'</div></div></div>'
+    +'<div style="'+kc+';margin-bottom:10px"><div style="display:flex;justify-content:space-between;font-size:12px"><b>Ανά μήνα</b><span style="color:var(--tx2)"><span style="display:inline-block;width:9px;height:9px;border-radius:2px;background:'+col+'"></span> '+Y+' &nbsp;<span style="display:inline-block;width:9px;height:9px;border-radius:2px;background:'+col+';opacity:.3"></span> '+(Y-1)+'</span></div>'
+    +'<div style="display:flex;align-items:flex-end;gap:4px;height:120px;margin-top:8px;border-bottom:1px solid var(--brd)">'
+    +bars.map(function(b,i){ return '<div title="'+MNF[i]+': '+fmt(Math.round(b[0]))+' (πέρσι '+fmt(Math.round(b[1]))+')" style="flex:1;display:flex;gap:1px;align-items:flex-end;height:100%"><div style="flex:1;height:'+(b[1]/mx*100)+'%;background:'+col+';opacity:.3;border-radius:3px 3px 0 0"></div><div style="flex:1;height:'+(b[0]/mx*100)+'%;background:'+col+';border-radius:3px 3px 0 0"></div></div>'; }).join('')
+    +'</div><div style="display:flex;gap:4px;margin-top:3px">'+KP_MN.map(function(n){ return '<span style="flex:1;text-align:center;font-size:9.5px;color:var(--tx2)">'+n.slice(0,1)+'</span>'; }).join('')+'</div></div>'
+    +'<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px">'
+    +'<div style="'+kc+'"><div style="font:700 10.5px var(--mono);color:var(--tx2)">ΑΝΑ ΕΡΓΑΣΙΜΗ</div><b style="font-size:18px">'+(days?fmt(Math.round(tot/days*10)/10):'—')+'</b></div>'
+    +'<div style="'+kc+'"><div style="font:700 10.5px var(--mono);color:var(--tx2)">ΑΝΑ ΕΠΙΣΚΕΨΗ</div><b style="font-size:18px">'+(nv?fmt(Math.round(tot/nv*10)/10):'—')+'</b></div></div>';
+  if(wk.length&&tot>0){
+    h+='<div style="'+kc+';margin-bottom:10px"><b style="font-size:13px">Πού ξοδεύτηκαν</b>'+wk.map(function(k){ var pc=Math.round(where[k]/tot*100);
+      return '<div style="display:flex;justify-content:space-between;font-size:12.5px;font-weight:600;margin-top:6px"><span>'+fwEsc(k)+'</span><span>'+pc+'% · '+fmt(Math.round(where[k]))+'</span></div><div style="height:6px;border-radius:3px;background:#F0ECE3;margin-top:3px"><div style="width:'+pc+'%;height:100%;background:'+col+';border-radius:3px"></div></div>'; }).join('')+'</div>';
+  }
+  h+='<div style="'+kc+'"><b style="font-size:13px">Κινήσεις '+Y+' ('+list.length+')</b>'
+    +(list.length?list.slice(0,200).map(function(e){ return '<div style="display:flex;gap:8px;padding:6px 0;border-bottom:1px solid #F0ECE3;font-size:13px"><span style="color:var(--tx2);width:44px">'+(e.date?String(e.date).slice(8,10)+'/'+String(e.date).slice(5,7):'')+'</span><span style="flex:1">'+fwEsc(e.desc||'')+'</span><b>'+fmt(parseFloat(e.amt)||0)+'</b></div>'; }).join(''):'<div class="empty" style="padding:8px 0">Καμία κίνηση.</div>')
+    +'</div>';
+  openM(info.icon+' '+fwEsc(info.label), h, '<button class="btn" onclick="closeM()">Κλείσιμο</button>');
+}
+
+/* ---- εξαγωγή για τον λογιστή (CSV που ανοίγει στο Excel) ---- */
+function f2Export(){
+  var M=finPeriod==='month'?finPerM:null, Y=finPerY, rows=[['Ημερομηνία','Είδος','Κατηγορία','Περιγραφή','Ποσό']];
+  (expenses||[]).forEach(function(e){ if(fwInPer(e,M,Y)) rows.push([e.date||'', 'Έξοδο', kpCatLabel(e.cat), e.desc||'', -(parseFloat(e.amt)||0)]); });
+  (incomes||[]).forEach(function(e){ if(fwInPer(e,M,Y)) rows.push([e.date||'', 'Έσοδο', e.cat||'Λοιπά έσοδα', e.desc||'', parseFloat(e.amt)||0]); });
+  (ektas||[]).forEach(function(e){ if(fwInPer(e,M,Y)) rows.push([e.date||'', 'Έσοδο', 'Έκτακτη εργασία', e.name||e.desc||'', parseFloat(e.gross)>0?parseFloat(e.gross):(parseFloat(e.amt)||0)]); });
+  var ms=M!=null?[M]:[0,1,2,3,4,5,6,7,8,9,10,11];
+  ms.forEach(function(m){ clients.concat(window.archClients||[]).forEach(function(c){ try{ if(isPd(c,m,Y)) rows.push([Y+'-'+(m<9?'0':'')+(m+1), 'Έσοδο', 'Συντήρηση', (c.name||'')+' · '+MNF[m], gP(c,m,Y)]); }catch(e){} }); });
+  rows=[rows[0]].concat(rows.slice(1).sort(function(a,b){ return String(a[0]).localeCompare(String(b[0])); }));
+  var csv='\ufeff'+rows.map(function(r){ return r.map(function(v){ var s=typeof v==='number'?v.toFixed(2).replace('.',','):String(v); return /[;"\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s; }).join(';'); }).join('\r\n');
+  var a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));
+  a.download='KiposPro-'+(M!=null?Y+'-'+(M<9?'0':'')+(M+1):Y)+'.csv'; document.body.appendChild(a); a.click(); setTimeout(function(){ URL.revokeObjectURL(a.href); a.remove(); },500);
+  toast('⬇ Κατέβηκε το αρχείο για τον λογιστή');
+}
+
+/* ---- γρήγορη καταχώρηση: συχνά έξοδα + κατηγορίες με εικονίδια ---- */
+function f2Frequent(){
+  var since=Date.now()-150*864e5, cnt={};
+  (expenses||[]).forEach(function(e){ if(fwIsWage(e)) return; var t=Date.parse(e.date||''); if(!(t>since)) return;
+    var k=(e.cat||'Άλλο')+'|'+String(e.desc||'').trim()+'|'+(parseFloat(e.amt)||0); cnt[k]=(cnt[k]||0)+1; });
+  return Object.keys(cnt).filter(function(k){ return cnt[k]>=2; }).sort(function(a,b){ return cnt[b]-cnt[a]; }).slice(0,6).map(function(k){ var p=k.split('|'); return {cat:p[0],desc:p[1],amt:parseFloat(p[2])}; });
+}
+function f2CatGrid(sel){
+  var h='';
+  KP_EXP_GROUPS.forEach(function(g){
+    h+='<div style="font:700 10px var(--mono);letter-spacing:.06em;color:var(--tx2);margin:8px 0 4px">'+g.icon+' '+g.name.toUpperCase()+'</div><div style="display:flex;flex-wrap:wrap;gap:6px">';
+    g.cats.forEach(function(c){ var on=c[0]===sel;
+      h+='<button type="button" data-c="'+c[0]+'" onclick="fxCat(this)" style="min-height:40px;padding:0 11px;border-radius:10px;border:1.5px solid '+(on?'#1D4632':'var(--brd)')+';background:'+(on?'#1D4632':'var(--paper,#fff)')+';color:'+(on?'#fff':'var(--tx)')+';font:inherit;font-size:13px;font-weight:700;cursor:pointer">'+c[1]+' '+(c[2]||c[0])+'</button>'; });
+    h+='</div>';
+  });
+  return h;
+}
+function f2Quick(i){ var f=f2Frequent()[i]; if(!f) return;
+  document.getElementById('fx-amt').value=f.amt; document.getElementById('fx-desc').value=f.desc;
+  var b=document.querySelector('#fx-cats button[data-c="'+f.cat.replace(/"/g,'')+'"]'); if(b) fxCat(b); else window._fxCat=f.cat;
+}
 /* ===== FIN ===== */
 function setFT(t){
   finType=t;
