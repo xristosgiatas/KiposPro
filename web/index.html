@@ -5593,6 +5593,7 @@ setInterval(pbPush,10000);
 var PAGE_TITLES={msg:'Μηνύματα σε πελάτες',perf:'Απόδοση κήπων',viva:'Viva',rem:'Υπενθυμίσεις',mydata:'myDATA',today:'Σήμερα',owed:'Οφειλές',more:'Περισσότερα',clients:'Συντηρήσεις',ekta:'Κατασκευές/Καθαρισμοί',pelat:'Πελατολόγιο',fin:'Οικονομικά',docs:'Τιμολόγια',quote:'Προσφορά',reports:'Αναφορές',supply:'Αναλώσιμα',map:'Χάρτης',plants:'Φυτά',design:'Σχέδιο Κήπου',appts:'Δουλειές',archive:'Αρχείο',detail:'Πελάτης',edet:'Έκτακτη'};
 
 function go(page){
+  if(typeof kpiY!=='undefined' && kpiY!==CY){ kpiY=CY; } /* η καρτέλα πελάτη μπορεί να δείχνει άλλη χρονιά */
   if(page==='mk'){ mkOpen(''); return; }
   if(page==='zoom'){ kpZoomCycle(); return; }
   if(page==='viewpc'){ kpSetView(screen.width<721?'pc':''); return; }
@@ -5716,9 +5717,33 @@ function payFromList(id,m,y,which){
   toast('✓ '+(c?c.name:'')+' — '+MN[m]+' πληρώθηκε');
   var ub=document.getElementById('pay-undo'); if(ub) ub.style.display='';
 }
+/* «Δεν έγινε»: ο μήνας βγαίνει ανενεργός (όπως το ✓ στην καρτέλα πελάτη) — για οποιαδήποτε χρονιά */
+function offFromList(id,m,y,which){
+  var c=gc(id); if(!c||!c.months) return;
+  if(!confirm((c.name||'')+' · '+MNF[m]+' '+y+'\n\nΔεν έγινε επίσκεψη αυτόν τον μήνα;\nΘα βγει από τις οφειλές (ο μήνας γίνεται ανενεργός).')) return;
+  var key=y+'-'+m, old=c.months[key], oldLegacy=(y===CY||y===KP_LEGACY_Y)?c.months[m]:undefined;
+  delete c.months[key]; if(oldLegacy!==undefined) delete c.months[m];
+  _payUndo={kind:'off',id:id,m:m,y:y,which:which,val:old,legacy:oldLegacy};
+  google.script.run.withSuccessHandler(function(r){if(r&&r.error){alert('Σφάλμα αποθήκευσης: '+r.error);}})
+    .withFailureHandler(function(e){alert('Σφάλμα αποθήκευσης: '+(e&&e.message?e.message:''));})
+    .updateClientMonths(window._kpEmail||localStorage.getItem('kipospro_email')||'',id,kpStampM(id,c.months));
+  renderKpi(); try{ if(typeof renderClients==='function') renderClients(); }catch(e){}
+  debtRefresh(which);
+  toast('✓ '+(c.name||'')+' — '+MN[m]+" '"+String(y).slice(2)+' βγήκε από τις οφειλές');
+  var ub=document.getElementById('pay-undo'); if(ub) ub.style.display='';
+}
 function undoPay(){
   if(!_payUndo) return;
   var u=_payUndo; _payUndo=null;
+  if(u.kind==='off'){
+    var c=gc(u.id); if(!c) return; c.months=c.months||{};
+    if(u.val!==undefined) c.months[u.y+'-'+u.m]=u.val; if(u.legacy!==undefined) c.months[u.m]=u.legacy;
+    google.script.run.withSuccessHandler(function(){}).withFailureHandler(function(e){alert('Σφάλμα αποθήκευσης: '+(e&&e.message?e.message:''));})
+      .updateClientMonths(window._kpEmail||localStorage.getItem('kipospro_email')||'',u.id,kpStampM(u.id,c.months));
+    renderKpi(); try{ if(typeof renderClients==='function') renderClients(); }catch(e){}
+    debtRefresh(u.which); var ub0=document.getElementById('pay-undo'); if(ub0) ub0.style.display='none';
+    return;
+  }
   payMonth(u.id,u.m,u.y,false);
   renderKpi(); try{ if(typeof renderClients==='function') renderClients(); }catch(e){}
   debtRefresh(u.which);
@@ -5755,7 +5780,7 @@ function debtListBody(rows, which, heading){
   var body='<div style="font-family:var(--mono);font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:var(--tx2);margin-bottom:10px">'+n+(n===1?' κήπος':' κήποι')+' · '+heading+'</div>'
     +'<div style="background:var(--al);border-radius:var(--r);padding:.75rem 1rem;margin-bottom:.6rem;display:flex;justify-content:space-between;align-items:center"><div style="font-size:13px;font-weight:700;color:var(--ad)">Σύνολο</div><div style="font-size:24px;font-weight:800;color:var(--ad)">'+fmt(tot)+'</div></div>'
     +(n>3?'<input type="search" id="debt-q" placeholder="Αναζήτηση ονόματος ή διεύθυνσης…" oninput="debtFilter(this.value)" value="'+String(_debtQ).replace(/"/g,'&quot;')+'" style="width:100%;min-height:44px;padding:0 12px;border:1.5px solid var(--brd);border-radius:var(--r);font:inherit;font-size:15px;margin-bottom:.6rem;background:#fff">':'')
-    +'<div style="font-size:12px;color:var(--tx2);margin-bottom:1rem">Πάτα σε έναν μήνα όταν πληρωθεί.</div>'
+    +'<div style="font-size:12px;color:var(--tx2);margin-bottom:1rem">Πάτα σε έναν μήνα όταν πληρωθεί · ✕ αν τελικά δεν έγινε επίσκεψη.</div>'
     +'<div id="debt-none" class="empty" style="display:none">Δεν βρέθηκε πελάτης.</div>';
   groups.forEach(function(g){
     var ct=g.months.reduce(function(s,r){return s+r.amt;},0);
@@ -5767,9 +5792,12 @@ function debtListBody(rows, which, heading){
       +'</div>'
       +'<div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:'+(g.months.length>1||tel?'.6rem':'0')+'">'
       +g.months.map(function(r){
-        return '<button onclick="payFromList(\''+r.client.id+'\','+r.month+','+r.year+',\''+which+'\')" style="display:flex;align-items:center;gap:6px;min-height:40px;background:#fff;border:1.5px solid #f5c07a;border-radius:8px;padding:0 12px;font:inherit;font-size:13px;font-weight:600;color:var(--ad);cursor:pointer">'
+        return '<span style="display:inline-flex;align-items:stretch;gap:0">'
+          +'<button onclick="payFromList(\''+r.client.id+'\','+r.month+','+r.year+',\''+which+'\')" style="display:flex;align-items:center;gap:6px;min-height:40px;background:#fff;border:1.5px solid #f5c07a;border-radius:8px;padding:0 12px;font:inherit;font-size:13px;font-weight:600;color:var(--ad);cursor:pointer">'
           +'<span style="width:16px;height:16px;border:1.5px solid var(--ad);border-radius:4px;flex-shrink:0"></span>'
-          +MN[r.month]+(r.year!==CY?" '"+String(r.year).slice(2):'')+' · '+fmt(r.amt)+'</button>';
+          +MN[r.month]+(r.year!==CY?" '"+String(r.year).slice(2):'')+' · '+fmt(r.amt)+'</button>'
+          +'<button onclick="offFromList(\''+r.client.id+'\','+r.month+','+r.year+',\''+which+'\')" title="Δεν έγινε — βγάλ\' το από τις οφειλές" aria-label="Δεν έγινε" style="min-height:40px;min-width:36px;margin-left:-4px;background:#FBF7F0;border:1.5px solid #f5c07a;border-left:0;border-radius:0 8px 8px 0;font:inherit;font-size:13px;color:#9A7A55;cursor:pointer">✕</button>'
+          +'</span>';
       }).join('')+'</div>'
       +((g.months.length>1||tel)?'<div style="display:flex;gap:6px;flex-wrap:wrap">'
         +(g.months.length>1?'<button class="btn btn-sm" style="background:var(--g);color:#fff" onclick="payAllClient(\''+g.client.id+'\',\''+which+'\')">✓ Όλα πληρώθηκαν</button>':'')
@@ -7363,13 +7391,15 @@ function vcfInfo(){
 }
 
 /* ===== DETAIL ===== */
+function detYear(id,d){ kpiY = d===0 ? CY : Math.min(CY+1, kpiY+d); renderDet(id); }
 function showDet(id,back){
   detBack=back||'clients';
+  kpiY=CY;
   document.querySelectorAll('.page').forEach(function(p){p.classList.remove('on');});
   document.querySelectorAll('.si').forEach(function(s){s.classList.remove('on');});
   document.getElementById('pg-detail').classList.add('on');
   document.getElementById('mob-title').textContent='Πελάτης';
-  document.getElementById('det-back').onclick=function(){go(detBack);};
+  document.getElementById('det-back').onclick=function(){ if(kpiY!==CY){ kpiY=CY; try{ renderKpi(); }catch(e){} } go(detBack); };
   closeSB();
   renderDet(id);
 }
@@ -7556,7 +7586,11 @@ function renderDet(id){
     +'<button class="snb" onclick="saveNote(\''+c.id+'\')">Αποθήκευση σημειώσεων</button>'
     +'<span class="nsv" id="ns-'+c.id+'">✓ Αποθηκεύτηκε</span></div>'
 
-    +'<div class="dcard"><div class="sct" style="margin-bottom:4px">Πληρωμές &amp; ρυθμίσεις ανά μήνα</div>'
+    +'<div class="dcard"><div style="display:flex;align-items:center;gap:8px;margin-bottom:4px"><div class="sct" style="flex:1;margin:0">Πληρωμές &amp; ρυθμίσεις ανά μήνα</div>'
+      +'<div style="display:flex;align-items:center;gap:4px"><button class="btn btn-out btn-sm" style="min-width:40px;min-height:40px" onclick="detYear(\''+c.id+'\',-1)" aria-label="Προηγούμενη χρονιά">‹</button>'
+      +'<b style="min-width:48px;text-align:center;'+(kpiY!==CY?'color:#9A4A1E':'')+'">'+kpiY+'</b>'
+      +'<button class="btn btn-out btn-sm" style="min-width:40px;min-height:40px" onclick="detYear(\''+c.id+'\',1)" aria-label="Επόμενη χρονιά"'+(kpiY>=CY+1?' disabled':'')+'>›</button></div></div>'
+      +(kpiY!==CY?'<div style="background:#FBF0D6;color:#7A5200;border-radius:8px;padding:6px 10px;font-size:12.5px;font-weight:600;margin:6px 0">Βλέπεις το '+kpiY+' · <a href="#" onclick="detYear(\''+c.id+'\',0);return false" style="color:#7A5200">πίσω στο '+CY+'</a></div>':'')
     +'<div class="d-mnote">Πάτα το ✓ δεξιά για ενεργοποίηση μήνα · το chip για πληρωμή</div>'
     +'<div>'+mrows+'</div></div>';
 }
